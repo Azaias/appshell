@@ -3,7 +3,7 @@
 Layered desktop applications in Python: a window, a main loop, a stack of layers and events
 between them, plus an ImGui-based UI kit that makes the result look like a finished program
 (custom title bar with menus, docking, themes, crisp fonts at any display scale, status bar,
-toasts, dialogs, keyboard shortcuts).
+toasts, dialogs, the operating system's file dialogs, keyboard shortcuts).
 
 It is the reusable core of an application: you write layers, it runs them. The architecture
 follows The Cherno's *C++ Application Architecture* series (core vs. app, `Application`,
@@ -240,6 +240,8 @@ class EditorLayer(appshell.Layer):
   `ui.dialogs.detachable = True` for all) lets the user drag one out into its own OS window,
   where it is still modal. For something that shouldn't block at all, use a floating panel
   (`dock = None`), like the showcase's Preferences.
+- **File dialogs**: `ui.dialogs.open_file / open_files / save_file / pick_folder` show the
+  operating system's own; see [File dialogs](#file-dialogs).
 - **Shortcuts** (`ui.shortcuts`): one registry dispatches them, labels menu items
   (`shortcut.menu_item()`) and fills the cheat sheet (F1). `scope="Outline"` limits one to
   while that panel has focus. A shortcut that runs consumes its key press.
@@ -257,6 +259,45 @@ While the cursor is over a panel, or the user types in a field, mouse and key ev
 from layers (`UISpec.block_events`); releases always pass. A panel that displays the layer's
 own rendering calls `ui.allow_events()` each frame it is hovered to get them anyway.
 `ui.wants_mouse / wants_keyboard / wants_text` tell the same story to polling code.
+
+## File dialogs
+
+Picking a file to open, several, where to save, or a folder is the operating system's job:
+its dialog knows the user's places and looks like every other program's.
+
+```python
+class EditorLayer(appshell.Layer):
+    def open(self):
+        self.ui.dialogs.open_file("Open Image", self.load,
+                                  filters=[("Images", "*.png *.jpg"), ("All files", "*")])
+
+    def load(self, path):               # a pathlib.Path; not called when the user cancels
+        ...
+
+self.ui.dialogs.open_files("Add Files", self.add)                   # gets a list of paths
+self.ui.dialogs.save_file("Export", self.export, name="scene.json", filters=[("JSON", "*.json")])
+self.ui.dialogs.pick_folder("Project Folder", self.set_folder, folder=self.project)
+```
+
+They are asked for like the other dialogs and wait in the same queue. The answer comes
+through the callback, on the main thread; `on_cancel` is called instead when the user backs
+out. `folder` is where the dialog starts (left out: where the user was last), and a filter
+is a label with patterns, bare extensions included (`("Images", "png jpg")`). The
+application keeps running while the dialog is up, dimmed and not taking input.
+
+`appshell.filedialog` has the same four as plain functions that block and return the path
+(`None`, or an empty list, when cancelled), for scripts and for applications without the UI
+kit, which run them on a worker thread so the loop goes on:
+
+```python
+path = appshell.filedialog.save_file("Export", name="scene.json")
+self.app.run_in_background(appshell.filedialog.open_file, "Load Level", on_done=self.load)
+```
+
+On Windows these are the Explorer dialogs, modal to the application's window. On macOS and
+Linux they go through portable-file-dialogs, which comes with `imgui-bundle` and asks the
+desktop (osascript; zenity or kdialog, one of which must be installed); like everything
+else there, that path is untested so far.
 
 ## Settings and files
 
@@ -338,8 +379,9 @@ the `appshell/` folder into your project instead of installing it, use
 
 ```
 appshell/
-  core/        application, layer, layer_stack, events, input, window (abstract), spec, clock, log, paths
-  platform/    glfw/ (window + ImGui backend), headless.py
+  core/        application, layer, layer_stack, events, input, window (abstract), spec, clock, log, paths,
+               filedialog
+  platform/    glfw/ (window + ImGui backend), headless.py, filedialog_win32.py, filedialog_pfd.py
   ui/          ui (app.ui), titlebar, statusbar, dock, panel, dialogs, notifications, shortcuts,
                themes, appearance (fonts and scale), widgets, icons, log_panel, dragdrop
   settings.py  Settings base class

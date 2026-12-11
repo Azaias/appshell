@@ -12,18 +12,35 @@ from a worker thread's result) and the answer arrives through a callback.
 One dialog shows at a time; more wait their turn. Enter picks the primary button, Escape
 the last one.
 
+The operating system's file dialogs are asked for the same way, and wait in the same queue:
+
+    app.ui.dialogs.open_file("Open Image", self.load, filters=[("Images", "*.png *.jpg"), ("All files", "*")])
+    app.ui.dialogs.open_files("Add Files", self.add)                    # gets a list of paths
+    app.ui.dialogs.save_file("Export", self.export, name="scene.json", filters=[("JSON", "*.json")])
+    app.ui.dialogs.pick_folder("Project Folder", self.set_folder)
+
+The callback gets a `pathlib.Path`; nothing is called when the user cancels, unless
+`on_cancel` is given. The application keeps running while the dialog is up (it is shown
+from a worker thread), dimmed and not taking input. `appshell.filedialog` has the same
+dialogs as plain blocking functions.
+
 A dialog normally stays inside the main window. To let the user drag one out into an OS
 window of its own (it stays modal: the main window waits for the answer either way):
 
     app.ui.dialogs.message("About", text).detachable = True     # this one
     app.ui.dialogs.detachable = True                            # all of them
 """
+import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from pathlib import Path
+from typing import Any, Callable, Sequence
 
 from imgui_bundle import imgui
 
+from ..core import filedialog
 from . import appearance, icons, widgets
+
+_log = logging.getLogger("appshell")
 
 Button = tuple  # (label, callback or None[, "primary" | "danger"])
 
@@ -61,9 +78,31 @@ class Dialog:
         self._closed = True
 
 
+@dataclass(eq=False)
+class FileDialog:
+    """ A request for one of the operating system's file dialogs, queued like any dialog. """
+    mode: str                                        # "open", "open_multiple", "save" or "folder"
+    title: str
+    on_done: Callable[[Any], Any] | None = None      # gets the path; a list of them for "open_multiple"
+    on_cancel: Callable[[], Any] | None = None
+    folder: Any = None                               # where to start; None: where the user was last
+    name: str = ""                                   # the file name suggested, when saving
+    filters: list = field(default_factory=list)
+    _state: str = "queued"                           # then "showing", then "answered"
+    _paths: list[Path] = field(default_factory=list)
+    _opened: bool = False
+    _serial: int = 0
+
+    @property
+    def is_showing(self) -> bool:
+        """ The OS dialog is on screen. """
+        return self._state == "showing"
+
+
 class Dialogs:
-    def __init__(self):
-        self._queue: list[Dialog] = []
+    def __init__(self, app=None):
+        self._app = app                              # runs the file dialogs' worker threads
+        self._queue: list[Dialog | FileDialog] = []
         self._serial = 0
         # Dialogs may be dragged out of the main window, unless one says otherwise itself.
         self.detachable = False
@@ -73,10 +112,10 @@ class Dialogs:
         return bool(self._queue)
 
     @property
-    def current(self) -> Dialog | None:
+    def current(self) -> Dialog | FileDialog | None:
         return self._queue[0] if self._queue else None
 
-    def show(self, dialog: Dialog) -> Dialog:
+    def show(self, dialog: "Dialog | FileDialog") -> "Dialog | FileDialog":
         self._serial += 1
         dialog._serial = self._serial
         self._queue.append(dialog)
@@ -111,13 +150,54 @@ class Dialogs:
         """ A dialog with your own content: `draw()` runs inside it. Close it with the buttons or `dialog.close()`. """
         return self.show(Dialog(title, text, list(buttons or [("Close", None)]), draw=draw))
 
+    # ---------- The operating system's file dialogs ---------- #
+    def open_file(self, title: str = "Open", on_open: Callable[[Path], Any] | None = None, folder=None,
+                  filters: Sequence[filedialog.Filter] | None = None,
+                  on_cancel: Callable[[], Any] | None = None) -> FileDialog:
+        """
+        Ask for an existing file; `on_open(path)` gets it. `filters` limits what is listed:
+        `[("Images", "*.png *.jpg"), ("All files", "*")]`. `folder` is where to start.
+        """
+        return self._file_dialog("open", title, on_open, on_cancel, folder, "", filters)
+
+    def open_files(self, title: str = "Open", on_open: Callable[[list[Path]], Any] | None = None, folder=None,
+                   filters: Sequence[filedialog.Filter] | None = None,
+                   on_cancel: Callable[[], Any] | None = None) -> FileDialog:
+        """ Ask for any number of existing files; `on_open(paths)` gets the list. """
+        return self._file_dialog("open_multiple", title, on_open, on_cancel, folder, "", filters)
+
+    def save_file(self, title: str = "Save As", on_save: Callable[[Path], Any] | None = None, folder=None,
+                  name: str = "", filters: Sequence[filedialog.Filter] | None = None,
+                  on_cancel: Callable[[], Any] | None = None) -> FileDialog:
+        """
+        Ask where to save, suggesting the file name `name`; `on_save(path)` gets the answer.
+        The OS dialog has already asked before an existing file is returned.
+        """
+        return self._file_dialog("save", title, on_save, on_cancel, folder, name, filters)
+
+    def pick_folder(self, title: str = "Select Folder", on_pick: Callable[[Path], Any] | None = None, folder=None,
+                    on_cancel: Callable[[], Any] | None = None) -> FileDialog:
+        """ Ask for a folder; `on_pick(path)` gets it. """
+        return self._file_dialog("folder", title, on_pick, on_cancel, folder, "", None)
+
+    def _file_dialog(self, mode, title, on_done, on_cancel, folder, name, filters) -> FileDialog:
+        if self._app is None:
+            raise RuntimeError("File dialogs need the application: use `app.ui.dialogs`")
+        # (Filters are checked here, where a mistake in them can still be raised to the caller.)
+        return self.show(FileDialog(mode, title, on_done, on_cancel, folder, name,
+                                    filedialog.normalize_filters(filters)))
+
     def cancel_all(self) -> None:
+        """ Forget every dialog. An OS file dialog on screen stays until the user closes it; its answer is dropped. """
         self._queue.clear()
 
     # ---------- Drawing ---------- #
     def draw(self) -> None:
         dialog = self.current
         if dialog is None:
+            return
+        if isinstance(dialog, FileDialog):
+            self._draw_file_dialog(dialog)
             return
         name = dialog.window_name
         if not dialog._opened:
@@ -157,6 +237,55 @@ class Dialogs:
             self._queue.remove(dialog)
             if chosen is not None:
                 self._finish(dialog, chosen)
+
+    def _draw_file_dialog(self, dialog: FileDialog) -> None:
+        if dialog._state == "queued":
+            self._start_file_dialog(dialog)
+        # The OS draws the dialog; ours is an empty modal, which dims the window and keeps
+        # the rest of the UI from being used meanwhile, also where the OS dialog doesn't.
+        name = f"###appshell_file_dialog_{dialog._serial}"
+        if not dialog._opened:
+            imgui.open_popup(name)
+        viewport = imgui.get_main_viewport()
+        imgui.set_next_window_viewport(viewport.id_)
+        imgui.set_next_window_pos(viewport.get_work_center(), imgui.Cond_.always.value, imgui.ImVec2(0.5, 0.5))
+        imgui.set_next_window_size(imgui.ImVec2(1, 1))
+        imgui.push_style_var(imgui.StyleVar_.window_border_size.value, 0.0)
+        imgui.push_style_var(imgui.StyleVar_.window_min_size.value, imgui.ImVec2(1, 1))
+        flags = (imgui.WindowFlags_.no_decoration.value | imgui.WindowFlags_.no_background.value
+                 | imgui.WindowFlags_.no_move.value | imgui.WindowFlags_.no_saved_settings.value
+                 | imgui.WindowFlags_.no_docking.value)
+        opened = imgui.begin_popup_modal(name, None, flags)[0]
+        imgui.pop_style_var(2)
+        answered = dialog._state == "answered"
+        dialog._opened = opened         # (closed from outside: opened again next frame)
+        if opened:
+            if answered:
+                imgui.close_current_popup()
+            imgui.end_popup()
+        if answered:
+            self._queue.remove(dialog)
+            if not dialog._paths:
+                if dialog.on_cancel is not None:
+                    dialog.on_cancel()
+            elif dialog.on_done is not None:
+                dialog.on_done(list(dialog._paths) if dialog.mode == "open_multiple" else dialog._paths[0])
+
+    def _start_file_dialog(self, dialog: FileDialog) -> None:
+        dialog._state = "showing"
+
+        # Both run on the main thread, at the start of a frame.
+        def answered(paths) -> None:
+            dialog._paths = list(paths)
+            dialog._state = "answered"
+
+        def failed(error: Exception) -> None:
+            _log.error("The %r file dialog could not be shown: %s", dialog.title, error)
+            dialog._state = "answered"          # as if cancelled
+
+        self._app.run_in_background(filedialog._show, dialog.mode, dialog.title, dialog.folder, dialog.name,
+                                    dialog.filters, self._app.window.native_handle,
+                                    on_done=answered, on_error=failed)
 
     @staticmethod
     def _button_widths(dialog: Dialog) -> tuple[list[float], float]:

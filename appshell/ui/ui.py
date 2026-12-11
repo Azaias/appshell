@@ -46,7 +46,7 @@ class UI:
         self.panels = PanelManager(self)
         self.notifications = Notifications()
         self.shortcuts = ShortcutRegistry()
-        self.dialogs = Dialogs()
+        self.dialogs = Dialogs(app)
         # Keep mouse and keyboard events from layers while the UI is using them.
         self.block_events = spec.block_events
 

@@ -239,3 +239,74 @@ def test_dialogs_leave_the_main_window_only_when_allowed(detachable):
         pytest.skip("viewports are off")
     assert seen == {"detached": detachable, "os_windows": 1 if detachable else 0, "still_open": True}
     assert answers == ["yes"]           # still a working modal dialog, wherever it is
+
+
+def owned_dialog(owner: int) -> int | None:
+    """ The OS dialog window that belongs to the window `owner`, once it is on screen (Windows). """
+    import ctypes
+    user32 = ctypes.WinDLL("user32")
+    user32.GetWindow.restype = ctypes.c_void_p
+    user32.GetWindow.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    user32.IsWindowVisible.argtypes = [ctypes.c_void_p]
+    user32.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(hwnd, _):
+        name = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, name, 64)
+        if name.value == "#32770" and user32.IsWindowVisible(hwnd) and user32.GetWindow(hwnd, 4) == owner:   # GW_OWNER
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(each, None)
+    return found[0] if found else None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="drives the Windows dialogs")
+def test_file_dialogs_are_the_os_ones_and_modal_to_the_window(tmp_path):
+    """ Each dialog really opens; it is answered by posting its window what a click or Escape would. """
+    import ctypes
+    user32 = ctypes.WinDLL("user32")
+    user32.IsWindowEnabled.argtypes = [ctypes.c_void_p]
+    user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+    WM_CLOSE, WM_COMMAND, IDOK = 0x0010, 0x0111, 1
+    (tmp_path / "a.txt").write_text("a")
+    (tmp_path / "b.txt").write_text("b")
+    app = make_app("Files")
+    window, dialogs = app.window, app.ui.dialogs
+    answers, enabled = [], []
+
+    class Driver(appshell.Layer):
+        def on_attach(self):
+            note = answers.append
+            dialogs.save_file("Save", note, folder=tmp_path, name="scene", filters=[("JSON", "*.json"), ("All", "*")])
+            dialogs.pick_folder("Folder", note, folder=tmp_path)
+            dialogs.open_file("Open", note, on_cancel=lambda: note("cancelled"))
+            # Typed into the dialog's name field, as a user selecting both files would have it.
+            dialogs.open_files("Open several", note, folder=tmp_path).name = '"a.txt" "b.txt"'
+            self.request, self.frames = None, 0
+
+        def on_update(self, dt):
+            if not dialogs.is_open:
+                self.app.stop()
+                return
+            request = dialogs.current
+            if request is not self.request:
+                self.request, self.frames = request, 0
+            dialog = owned_dialog(window.native_handle)
+            if dialog is None:
+                return
+            self.frames += 1
+            if self.frames == 20:                   # it has been up, and the application running, for a while
+                enabled.append(bool(user32.IsWindowEnabled(window.native_handle)))
+                if request.title == "Open":
+                    user32.PostMessageW(dialog, WM_CLOSE, 0, 0)
+                else:
+                    user32.PostMessageW(dialog, WM_COMMAND, IDOK, 0)
+
+    app.push_layer(Driver)
+    app.run(max_frames=5000)
+    assert answers == [tmp_path / "scene.json",             # the first filter's extension was added
+                       tmp_path, "cancelled", [tmp_path / "a.txt", tmp_path / "b.txt"]]
+    assert enabled == [False] * 4                           # modal: the window took no input meanwhile

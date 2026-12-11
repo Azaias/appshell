@@ -14,7 +14,7 @@ from imgui_bundle import imgui
 from . import appearance, dragdrop, icons, themes
 from .appearance import accent, color, em, fonts
 from .backend import UIBackend
-from .dialogs import Dialog, Dialogs
+from .dialogs import Dialog, Dialogs, FileDialog
 from .dock import DockSpace
 from .log_panel import LogPanel
 from .notifications import Notifications, Toast
@@ -34,7 +34,7 @@ __all__ = [
     "UI", "UIBackend", "Theme",
     "Panel", "FunctionPanel", "PanelManager", "LogPanel",
     "MenuBar", "Titlebar", "StatusBar", "DockSpace",
-    "Dialog", "Dialogs", "Notifications", "Toast",
+    "Dialog", "Dialogs", "FileDialog", "Notifications", "Toast",
     "Shortcut", "ShortcutRegistry", "parse_chord",
     "badge", "centered_text", "col32", "colors", "danger_button", "disabled", "ellipsize", "empty_state", "font",
     "heading", "help_marker", "icon_button", "label", "label_column_width", "primary_button", "progress_bar",

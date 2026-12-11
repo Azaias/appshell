@@ -27,7 +27,7 @@ except ImportError:     # no GLFW at all: only HeadlessWindow will work
     pass
 
 from ._version import __version__
-from .core import log, paths
+from .core import filedialog, log, paths
 from .core.application import Application
 from .core.clock import Clock
 from .core.events import (
@@ -69,6 +69,6 @@ __all__ = [
     "MouseButtonPressEvent", "MouseButtonReleaseEvent", "MouseEvent", "MouseMoveEvent", "MouseScrollEvent",
     "Settings", "TextInputEvent", "UISpec", "Window", "WindowCloseEvent", "WindowContentScaleEvent",
     "WindowEvent", "WindowFocusEvent", "WindowMaximizeEvent", "WindowMinimizeEvent", "WindowMoveEvent",
-    "WindowResizeEvent", "WindowSpec", "__version__", "app_home", "app_root", "data_path", "get_app",
-    "get_window", "log", "on", "paths", "resource_path", "user_dir",
+    "WindowResizeEvent", "WindowSpec", "__version__", "app_home", "app_root", "data_path", "filedialog",
+    "get_app", "get_window", "log", "on", "paths", "resource_path", "user_dir",
 ]

@@ -6,7 +6,8 @@ It shows how the pieces fit together:
     SceneLayer     renders with OpenGL into the middle of the window and takes the mouse
                    there (clicks make ripples, the wheel zooms); knows nothing about the UI
     EditorLayer    the tools: menus in the title bar, dockable panels, shortcuts, status bar,
-                   preferences, a background job, and "unsaved changes" on close
+                   preferences, a background job, the OS file dialogs (importing and exporting
+                   the settings), and "unsaved changes" on close
     Settings       what survives a restart (look, scene parameters)
 
 The two layers talk through events: the scene raises `RippleEvent`, the editor answers by
@@ -17,7 +18,7 @@ changing the scene's public state.
 import math
 import random
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import moderngl
 
@@ -344,6 +345,9 @@ class EditorLayer(appshell.Layer):
 
         shortcuts = app_ui.shortcuts
         self.save_shortcut = shortcuts.add("Ctrl+S", "Save the settings", self.save, owner=self, allow_while_typing=True)
+        self.import_shortcut = shortcuts.add("Ctrl+O", "Import settings from a file", self.ask_import, owner=self)
+        self.export_shortcut = shortcuts.add("Ctrl+Shift+S", "Export the settings to a file", self.ask_export,
+                                             owner=self)
         self.prefs_shortcut = shortcuts.add("Ctrl+,", "Preferences", self.preferences.focus, owner=self)
         self.pause_shortcut = shortcuts.add("Space", "Pause or resume the animation", self.toggle_pause, owner=self)
         self.shuffle_shortcut = shortcuts.add("Ctrl+R", "Shuffle the colours", self.shuffle_colors, owner=self)
@@ -395,6 +399,37 @@ class EditorLayer(appshell.Layer):
             return True
         self.ui.notify("Could not save the settings", "error")
         return False
+
+    # The OS's file dialogs: asked for like any other dialog, answered through a callback
+    # with the path. Nothing is called when the user cancels.
+    SETTINGS_FILES = [("Settings", "*.json"), ("All files", "*")]
+
+    def ask_import(self):
+        self.ui.dialogs.open_file("Import Settings", self.import_settings, filters=self.SETTINGS_FILES)
+
+    def ask_export(self):
+        self.ui.dialogs.save_file("Export Settings", self.export_settings, name="showcase-settings.json",
+                                  filters=self.SETTINGS_FILES)
+
+    def import_settings(self, path):
+        loaded = ShowcaseSettings.load(path=path)       # forgiving: what the file lacks keeps its default
+        for name in self._snapshot():
+            setattr(self.settings, name, getattr(loaded, name))
+        settings = self.settings
+        if settings.theme not in ui.themes.names():
+            settings.theme = "dark"
+        self.ui.theme, self.ui.scale = settings.theme, settings.scale
+        self.ui.accent = tuple(settings.accent) if settings.accent else None
+        self.ui.notify(f"Imported {path.name}", "success")
+        appshell.log.info(f"Settings imported from {path}")
+
+    def export_settings(self, path):
+        # A copy is written, so that Save keeps going to the user directory.
+        if replace(self.settings).save_as(path):
+            self.ui.notify(f"Exported to {path.name}", "success")
+            appshell.log.info(f"Settings exported to {path}")
+        else:
+            self.ui.dialogs.error("Export failed", f"Could not write {path}")
 
     def toggle_pause(self):
         self.scene.paused = not self.scene.paused
@@ -458,6 +493,9 @@ class EditorLayer(appshell.Layer):
     # ----- Menus and status ----- #
     def _file_menu(self):
         self.save_shortcut.menu_item(f"{icons.SAVE}  Save Settings")
+        self.import_shortcut.menu_item(f"{icons.IMPORT}  Import Settings...")
+        self.export_shortcut.menu_item(f"{icons.EXPORT}  Export Settings...")
+        imgui.separator()
         self.prefs_shortcut.menu_item(f"{icons.SETTINGS}  Preferences...")
         imgui.separator()
         self.quit_shortcut.menu_item("Quit")
