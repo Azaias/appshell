@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "appshell"
+description = "Layered desktop applications in Python: a window, a main loop, a layer stack and events, with an ImGui-based UI kit"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Izaiah Meyer" }]
+keywords = ["gui", "imgui", "glfw", "opengl", "desktop", "application", "framework", "docking", "titlebar"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Topic :: Software Development :: User Interfaces",
+]
+dynamic = ["version"]
+dependencies = [
+    "glfw>=2.6",
+    # The GLFW build with the title bar hit-test hook, for the custom title bar. It ships
+    # Windows libraries only; elsewhere stock GLFW above is used and windows keep the OS title bar.
+    "glfw-extended>=0.1.0; sys_platform == 'win32'",
+    "moderngl>=5.10",
+    "pillow>=10",
+    # The UI kit relies on this version's binding signatures.
+    "imgui-bundle==1.6.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "build", "twine"]
+
+[project.urls]
+Homepage = "https://github.com/Azaias/appshell"
+Repository = "https://github.com/Azaias/appshell"
+Issues = "https://github.com/Azaias/appshell/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "appshell._version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["appshell*"]
+
+[tool.setuptools.package-data]
+appshell = ["data/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "window: opens a real window for a moment (run with `pytest -m window`)",
+]
+addopts = "-m 'not window'"

@@ -1,0 +1,83 @@
+"""
+Icon glyphs: Font Awesome 6 Free (solid), merged into every UI font, so an icon can be
+written inline with text:
+
+    from appshell.ui import icons
+    imgui.button(f"{icons.SAVE} Save")
+    imgui.text(icons.ICON_FA_ROCKET)
+
+Every `ICON_FA_*` name of `imgui_bundle.icons_fontawesome_6` is available here; the short
+names below are the ones the kit itself uses plus the usual suspects.
+"""
+from imgui_bundle import icons_fontawesome_6 as _fa
+
+globals().update({_name: _value for _name, _value in vars(_fa).items() if _name.startswith("ICON_")})
+
+# Files
+FILE = _fa.ICON_FA_FILE
+FOLDER = _fa.ICON_FA_FOLDER
+FOLDER_OPEN = _fa.ICON_FA_FOLDER_OPEN
+IMAGE = _fa.ICON_FA_IMAGE
+SAVE = _fa.ICON_FA_FLOPPY_DISK
+IMPORT = _fa.ICON_FA_FILE_IMPORT
+EXPORT = _fa.ICON_FA_FILE_EXPORT
+DOWNLOAD = _fa.ICON_FA_DOWNLOAD
+UPLOAD = _fa.ICON_FA_UPLOAD
+# Actions
+ADD = _fa.ICON_FA_PLUS
+REMOVE = _fa.ICON_FA_MINUS
+DELETE = _fa.ICON_FA_TRASH
+CLOSE = _fa.ICON_FA_XMARK
+EDIT = _fa.ICON_FA_PEN
+COPY = _fa.ICON_FA_COPY
+PASTE = _fa.ICON_FA_PASTE
+CUT = _fa.ICON_FA_SCISSORS
+UNDO = _fa.ICON_FA_ROTATE_LEFT
+REDO = _fa.ICON_FA_ROTATE_RIGHT
+REFRESH = _fa.ICON_FA_ARROWS_ROTATE
+SEARCH = _fa.ICON_FA_MAGNIFYING_GLASS
+FILTER = _fa.ICON_FA_FILTER
+SETTINGS = _fa.ICON_FA_GEAR
+SLIDERS = _fa.ICON_FA_SLIDERS
+MENU = _fa.ICON_FA_ELLIPSIS_VERTICAL
+BARS = _fa.ICON_FA_BARS
+LINK = _fa.ICON_FA_ARROW_UP_RIGHT_FROM_SQUARE
+LOCK = _fa.ICON_FA_LOCK
+UNLOCK = _fa.ICON_FA_LOCK_OPEN
+EYE = _fa.ICON_FA_EYE
+EYE_SLASH = _fa.ICON_FA_EYE_SLASH
+PLAY = _fa.ICON_FA_PLAY
+PAUSE = _fa.ICON_FA_PAUSE
+STOP = _fa.ICON_FA_STOP
+# Navigation
+HOME = _fa.ICON_FA_HOUSE
+BACK = _fa.ICON_FA_ARROW_LEFT
+FORWARD = _fa.ICON_FA_ARROW_RIGHT
+CHEVRON_RIGHT = _fa.ICON_FA_CHEVRON_RIGHT
+CHEVRON_DOWN = _fa.ICON_FA_CHEVRON_DOWN
+# Things
+USER = _fa.ICON_FA_USER
+STAR = _fa.ICON_FA_STAR
+HEART = _fa.ICON_FA_HEART
+BELL = _fa.ICON_FA_BELL
+CLOCK = _fa.ICON_FA_CLOCK
+CODE = _fa.ICON_FA_CODE
+TERMINAL = _fa.ICON_FA_TERMINAL
+CHART = _fa.ICON_FA_CHART_LINE
+TABLE = _fa.ICON_FA_TABLE_CELLS
+LIST = _fa.ICON_FA_LIST
+LAYERS = _fa.ICON_FA_LAYER_GROUP
+CUBE = _fa.ICON_FA_CUBE
+PALETTE = _fa.ICON_FA_PALETTE
+KEYBOARD = _fa.ICON_FA_KEYBOARD
+WINDOW = _fa.ICON_FA_WINDOW_RESTORE
+BOLT = _fa.ICON_FA_BOLT
+FIRE = _fa.ICON_FA_FIRE
+SPINNER = _fa.ICON_FA_SPINNER
+# Status
+CHECK = _fa.ICON_FA_CIRCLE_CHECK
+INFO = _fa.ICON_FA_CIRCLE_INFO
+WARNING = _fa.ICON_FA_TRIANGLE_EXCLAMATION
+ERROR = _fa.ICON_FA_CIRCLE_EXCLAMATION
+HELP = _fa.ICON_FA_CIRCLE_QUESTION
+BUG = _fa.ICON_FA_BUG
