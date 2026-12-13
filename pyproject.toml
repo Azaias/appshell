@@ -25,7 +25,7 @@ dependencies = [
     "glfw>=2.6",
     # The GLFW build with the title bar hit-test hook, for the custom title bar. It ships
     # Windows libraries only; elsewhere stock GLFW above is used and windows keep the OS title bar.
-    "glfw-extended>=0.1.0; sys_platform == 'win32'",
+    "glfw-extended>=0.1.1; sys_platform == 'win32'",
     "moderngl>=5.10",
     "pillow>=10",
     # The UI kit relies on this version's binding signatures.
