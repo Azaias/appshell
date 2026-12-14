@@ -1,9 +1,11 @@
 """
 Panels: dockable windows that the UI draws for you.
 
-    class Outline(appshell.ui.Panel):
+    from appshell.ui import Panel, icons
+
+    class Outline(Panel):
         title = "Outline"
-        icon = appshell.ui.icons.LIST
+        icon = icons.LIST
         dock = "left"
 
         def draw(self):

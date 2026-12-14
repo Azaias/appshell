@@ -23,8 +23,10 @@ from dataclasses import dataclass, field, replace
 import moderngl
 
 import appshell
-from appshell import ui
-from appshell.ui import icons, imgui
+from appshell.core.event import Event, FileDropEvent, MouseButtonPressEvent, MouseScrollEvent, WindowCloseEvent, on
+from appshell.core.input import MouseButton
+from appshell.storage import Settings
+from appshell.ui import Panel, appearance, icons, imgui, panels, themes, widgets
 
 from examples._run import run
 
@@ -33,7 +35,7 @@ APP_NAME = "Appshell Showcase"
 
 # ---------- What is remembered between runs ---------- #
 @dataclass
-class ShowcaseSettings(appshell.Settings):
+class ShowcaseSettings(Settings):
     theme: str = "dark"
     scale: float = 0.0                              # 0: follow the monitor
     accent: list[float] | None = None
@@ -45,7 +47,7 @@ class ShowcaseSettings(appshell.Settings):
 
 # ---------- A custom event ---------- #
 @dataclass(slots=True, eq=False)
-class RippleEvent(appshell.Event):
+class RippleEvent(Event):
     """ The scene was clicked. """
     x: float = 0.0
     y: float = 0.0
@@ -148,24 +150,24 @@ class SceneLayer(appshell.Layer):
 
     # Mouse events only arrive here while the cursor is over the scene: over a panel the UI
     # keeps them (UISpec.block_events).
-    @appshell.on(appshell.MouseButtonPressEvent)
-    def _on_click(self, event: appshell.MouseButtonPressEvent):
+    @on(MouseButtonPressEvent)
+    def _on_click(self, event: MouseButtonPressEvent):
         x, y, width, height = self.app.ui.content_rect
-        if event.button != appshell.MouseButton.LEFT or not (x <= event.x < x + width and y <= event.y < y + height):
+        if event.button != MouseButton.LEFT or not (x <= event.x < x + width and y <= event.y < y + height):
             return False
         u, v = (event.x - x) / width, 1.0 - (event.y - y) / height
         self.add_ripple(u, v)
         self.raise_event(RippleEvent(u, v, self.ripple_total))
         return True
 
-    @appshell.on(appshell.MouseScrollEvent)
-    def _on_scroll(self, event: appshell.MouseScrollEvent):
+    @on(MouseScrollEvent)
+    def _on_scroll(self, event: MouseScrollEvent):
         self.settings.zoom = max(0.25, min(4.0, self.settings.zoom * (1.1 ** event.dy)))
         return True
 
 
 # ---------- The tools ---------- #
-class ControlsPanel(ui.Panel):
+class ControlsPanel(Panel):
     title = "Controls"
     icon = icons.SLIDERS
     dock = "left"
@@ -176,42 +178,42 @@ class ControlsPanel(ui.Panel):
 
     def draw(self):
         scene, settings = self.scene, self.scene.settings
-        ui.section("Animation")
-        ui.label("Running", "Space toggles this")
-        changed, running = ui.toggle("##running", not scene.paused)
+        widgets.section("Animation")
+        widgets.label("Running", "Space toggles this")
+        changed, running = widgets.toggle("##running", not scene.paused)
         if changed:
             scene.paused = not running
-        ui.label("Speed")
+        widgets.label("Speed")
         _, settings.speed = imgui.slider_float("##speed", settings.speed, 0.0, 4.0, "%.2fx")
-        ui.label("Zoom", "Also: mouse wheel over the scene")
+        widgets.label("Zoom", "Also: mouse wheel over the scene")
         _, settings.zoom = imgui.slider_float("##zoom", settings.zoom, 0.25, 4.0, "%.2f")
 
-        ui.section("Colours")
-        ui.label("First")
+        widgets.section("Colours")
+        widgets.label("First")
         _, settings.color_a = imgui.color_edit3("##a", settings.color_a)
-        ui.label("Second")
+        widgets.label("Second")
         _, settings.color_b = imgui.color_edit3("##b", settings.color_b)
-        imgui.dummy(imgui.ImVec2(0, ui.em(0.3)))
+        imgui.dummy(imgui.ImVec2(0, appearance.em(0.3)))
         if imgui.button(f"{icons.REFRESH}  Shuffle", imgui.ImVec2(-1, 0)):
             self.editor.shuffle_colors()
 
-        ui.section("Ripples")
+        widgets.section("Ripples")
         imgui.text_disabled("Click the scene to drop one.")
         imgui.text(f"{scene.ripple_total} so far")
         if scene.ripples:
             imgui.same_line()
-            ui.badge(f"{len(scene.ripples)} active")
+            widgets.badge(f"{len(scene.ripples)} active")
 
-        ui.section("Background work")
+        widgets.section("Background work")
         job = self.editor.job
-        with ui.disabled(job is not None):
-            if ui.primary_button(f"{icons.BOLT}  Start a slow job", imgui.ImVec2(-1, 0)):
+        with widgets.disabled(job is not None):
+            if widgets.primary_button(f"{icons.BOLT}  Start a slow job", imgui.ImVec2(-1, 0)):
                 self.editor.start_job()
         if job is not None:
-            ui.progress_bar(job["progress"], f"Step {job['step']} of {job['steps']}")
+            widgets.progress_bar(job["progress"], f"Step {job['step']} of {job['steps']}")
 
 
-class GalleryPanel(ui.Panel):
+class GalleryPanel(Panel):
     title = "Widgets"
     icon = icons.CUBE
     dock = "right"
@@ -225,50 +227,50 @@ class GalleryPanel(ui.Panel):
 
     def draw(self):
         app_ui = self.ui
-        _, self.search = ui.search_box("gallery_search", self.search, "Search widgets")
+        _, self.search = widgets.search_box("gallery_search", self.search, "Search widgets")
         names = ["Buttons", "Toggles", "Fields", "Feedback"]
         shown = [n for n in names if self.search.lower() in n.lower()]
         if not shown:
-            ui.empty_state(icons.SEARCH, "No widgets match", f'Nothing is called "{self.search}"')
+            widgets.empty_state(icons.SEARCH, "No widgets match", f'Nothing is called "{self.search}"')
             return
 
         if "Buttons" in shown:
-            ui.section("Buttons")
-            if ui.primary_button("Primary"):
+            widgets.section("Buttons")
+            if widgets.primary_button("Primary"):
                 app_ui.notify("Primary action", "success")
             imgui.same_line()
             if imgui.button("Secondary"):
                 app_ui.notify("Secondary action")
             imgui.same_line()
-            if ui.danger_button("Delete"):
+            if widgets.danger_button("Delete"):
                 app_ui.dialogs.confirm("Delete everything?", "This is only a demonstration; nothing is deleted.",
                                        on_yes=lambda: app_ui.notify("Deleted (not really)", "warning"),
                                        yes="Delete", danger=True)
             for tool, icon in (("select", icons.ICON_FA_ARROW_POINTER), ("move", icons.ICON_FA_UP_DOWN_LEFT_RIGHT),
                                ("draw", icons.EDIT), ("erase", icons.ICON_FA_ERASER)):
-                if ui.icon_button(icon, tool.title(), active=self.tool == tool):
+                if widgets.icon_button(icon, tool.title(), active=self.tool == tool):
                     self.tool = tool
                 imgui.same_line()
             imgui.text_disabled(f"tool: {self.tool}")
 
         if "Toggles" in shown:
-            ui.section("Toggles")
-            _, self.switch = ui.toggle("Switch", self.switch)
-            ui.help_marker("A switch is a checkbox that looks like what it does.")
+            widgets.section("Toggles")
+            _, self.switch = widgets.toggle("Switch", self.switch)
+            widgets.help_marker("A switch is a checkbox that looks like what it does.")
             _, self.choice = imgui.combo("Combo", self.choice, ["First", "Second", "Third"])
 
         if "Fields" in shown:
-            ui.section("Fields")
-            ui.label("Name", "Labels sit in a column; the field takes the rest")
+            widgets.section("Fields")
+            widgets.label("Name", "Labels sit in a column; the field takes the rest")
             _, self.text = imgui.input_text("##name", self.text)
-            ui.label("Status")
+            widgets.label("Status")
             imgui.align_text_to_frame_padding()
-            ui.badge("stable", ui.color("success"))
+            widgets.badge("stable", appearance.color("success"))
             imgui.same_line()
-            ui.badge("v" + appshell.__version__)
+            widgets.badge("v" + appshell.__version__)
 
         if "Feedback" in shown:
-            ui.section("Feedback")
+            widgets.section("Feedback")
             for kind in ("info", "success", "warning", "error"):
                 if imgui.button(kind.title()):
                     app_ui.notify(f"This is a {kind} toast", kind)
@@ -283,12 +285,12 @@ class GalleryPanel(ui.Panel):
             if imgui.button("Message"):
                 app_ui.dialogs.message("About", f"{APP_NAME}\nbuilt with appshell {appshell.__version__}")
             imgui.same_line()
-            ui.spinner()
+            widgets.spinner()
             imgui.same_line()
             imgui.text_disabled("a spinner")
 
 
-class PreferencesPanel(ui.Panel):
+class PreferencesPanel(Panel):
     title = "Preferences"
     icon = icons.SETTINGS
     dock = None                 # floats
@@ -304,25 +306,25 @@ class PreferencesPanel(ui.Panel):
 
     def draw(self):
         app_ui, settings = self.ui, self.settings
-        names = ui.themes.names()
-        ui.label("Theme")
+        names = themes.names()
+        widgets.label("Theme")
         changed, index = imgui.combo("##theme", names.index(app_ui.theme), [n.replace("_", " ").title() for n in names])
         if changed:
             app_ui.theme = settings.theme = names[index]
 
-        ui.label("Interface size", "Automatic follows the monitor's display scale")
+        widgets.label("Interface size", "Automatic follows the monitor's display scale")
         current = next((i for i, (_, value) in enumerate(self.SCALES) if value == settings.scale), 0)
         changed, index = imgui.combo("##scale", current, [name for name, _ in self.SCALES])
         if changed:
             app_ui.scale = settings.scale = self.SCALES[index][1]
 
-        ui.label("Accent")
+        widgets.label("Accent")
         accent = list(app_ui.palette.accent)
         changed, accent = imgui.color_edit3("##accent", accent)
         if changed:
             app_ui.accent = settings.accent = [round(c, 3) for c in accent]
-        imgui.dummy(imgui.ImVec2(0, ui.em(0.3)))
-        with ui.disabled(settings.accent is None):
+        imgui.dummy(imgui.ImVec2(0, appearance.em(0.3)))
+        with widgets.disabled(settings.accent is None):
             if imgui.button("Use the theme's accent"):
                 app_ui.accent = settings.accent = None
 
@@ -340,7 +342,7 @@ class EditorLayer(appshell.Layer):
         self.saved = self._snapshot()
         self.controls = app_ui.panels.add(ControlsPanel(self.scene, self))
         self.gallery = app_ui.panels.add(GalleryPanel())
-        self.log_panel = app_ui.panels.add(ui.LogPanel())
+        self.log_panel = app_ui.panels.add(panels.LogPanel())
         self.preferences = app_ui.panels.add(PreferencesPanel(self.settings))
 
         shortcuts = app_ui.shortcuts
@@ -416,7 +418,7 @@ class EditorLayer(appshell.Layer):
         for name in self._snapshot():
             setattr(self.settings, name, getattr(loaded, name))
         settings = self.settings
-        if settings.theme not in ui.themes.names():
+        if settings.theme not in themes.names():
             settings.theme = "dark"
         self.ui.theme, self.ui.scale = settings.theme, settings.scale
         self.ui.accent = tuple(settings.accent) if settings.accent else None
@@ -465,14 +467,14 @@ class EditorLayer(appshell.Layer):
         appshell.log.info("Background job started")
 
     # ----- Events ----- #
-    @appshell.on(RippleEvent)
+    @on(RippleEvent)
     def _on_ripple(self, event: RippleEvent):
         if event.count % 10 == 0:
             self.ui.notify(f"{event.count} ripples!", "info")
         return False            # others may want it too
 
-    @appshell.on(appshell.WindowCloseEvent)
-    def _on_close(self, event: appshell.WindowCloseEvent):
+    @on(WindowCloseEvent)
+    def _on_close(self, event: WindowCloseEvent):
         if not self.dirty:
             return False        # nothing to lose: let the application close
         if not self.ui.dialogs.is_open:
@@ -483,8 +485,8 @@ class EditorLayer(appshell.Layer):
             ])
         return True             # consumed: the window stays open until the answer
 
-    @appshell.on(appshell.FileDropEvent)
-    def _on_drop(self, event: appshell.FileDropEvent):
+    @on(FileDropEvent)
+    def _on_drop(self, event: FileDropEvent):
         for path in event.paths:
             appshell.log.info(f"Dropped {path}")
         self.ui.notify(f"{len(event.paths)} file{'s' if len(event.paths) != 1 else ''} dropped")
@@ -507,7 +509,7 @@ class EditorLayer(appshell.Layer):
             self.settings.zoom, self.settings.speed = 1.0, 1.0
         imgui.separator()
         if imgui.begin_menu("Theme"):
-            for name in ui.themes.names():
+            for name in themes.names():
                 if imgui.menu_item(name.replace("_", " ").title(), "", self.ui.theme == name)[0]:
                     self.ui.theme = self.settings.theme = name
             imgui.end_menu()
@@ -521,12 +523,12 @@ class EditorLayer(appshell.Layer):
 
     def _status_state(self):
         if self.job is not None:
-            ui.spinner()
+            widgets.spinner()
             imgui.text(f"Working… {self.job['progress'] * 100:.0f}%")
         elif self.scene.paused:
-            imgui.text_colored(ui.color("warning"), f"{icons.PAUSE}  Paused")
+            imgui.text_colored(appearance.color("warning"), f"{icons.PAUSE}  Paused")
         else:
-            imgui.text_colored(ui.color("success"), f"{icons.PLAY}  Running")
+            imgui.text_colored(appearance.color("success"), f"{icons.PLAY}  Running")
         if self.dirty:
             imgui.text_disabled("•  unsaved")
 
@@ -538,7 +540,7 @@ def main():
     spec = appshell.ApplicationSpec(name=APP_NAME)
     spec.window.width, spec.window.height = 1280, 760
     spec.window.min_width, spec.window.min_height = 640, 400
-    spec.ui.theme = settings.theme if settings.theme in ui.themes.names() else "dark"
+    spec.ui.theme = settings.theme if settings.theme in themes.names() else "dark"
     spec.ui.scale = settings.scale
     spec.ui.accent = tuple(settings.accent) if settings.accent else None
     spec.ui.fonts.large_icons = icons.SEARCH        # baked large, for the empty state

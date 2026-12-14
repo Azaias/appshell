@@ -40,7 +40,7 @@ class Layer:
 
             def on_event(self, event):
                 match event:
-                    case appshell.KeyPressEvent(key=appshell.Key.ESCAPE):
+                    case KeyPressEvent(key=Key.ESCAPE):
                         self.transition_to(MenuLayer)
                         return True
     """
@@ -52,7 +52,7 @@ class Layer:
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
-        # Methods marked with `@appshell.on(...)`, base classes first, each name once. They are
+        # Methods marked with `@on(...)`, base classes first, each name once. They are
         # looked up by name when called, so a subclass can override one without marking it again.
         handlers: dict[str, tuple] = {}
         for klass in reversed(cls.__mro__):
@@ -79,7 +79,7 @@ class Layer:
         """
         Something happened. Return True to consume the event, so layers below never see it.
 
-        The default calls the methods marked with `@appshell.on(...)`. Override it to handle
+        The default calls the methods marked with `appshell.core.event.on`. Override it to handle
         events yourself (call `super().on_event(event)` to keep the marked methods working).
         """
         if self._handlers_:

@@ -5,8 +5,13 @@ by adding events to its IO, the way a platform backend does.
 import pytest
 
 import appshell
-from appshell import Key, KeyPressEvent, Mod, ui
-from appshell.ui import imgui, parse_chord
+from appshell import ui
+from appshell.core.event import KeyPressEvent, MouseButtonPressEvent, TextInputEvent
+from appshell.core.input import Key, Mod, MouseButton
+from appshell.platform import HeadlessWindow
+from appshell.storage import paths
+from appshell.ui import imgui
+from appshell.ui.shortcuts import parse_chord
 
 
 class Script(appshell.Layer):
@@ -30,7 +35,7 @@ class Script(appshell.Layer):
     def on_event(self, event):
         if isinstance(event, KeyPressEvent):
             self.keys.append(event.key)
-        elif isinstance(event, appshell.MouseButtonPressEvent):
+        elif isinstance(event, MouseButtonPressEvent):
             self.clicks.append((event.x, event.y))
 
 
@@ -39,15 +44,15 @@ def test_ui_runs_headless_and_cleans_up(make_app):
 
     def draw():
         imgui.begin("Window")
-        ui.section("Section")
-        ui.label("Label")
+        ui.widgets.section("Section")
+        ui.widgets.label("Label")
         imgui.button("x")
-        ui.toggle("Toggle", True)
-        ui.badge("badge")
-        ui.spinner()
-        ui.progress_bar(0.5, "half")
-        ui.search_box("search", "text")
-        ui.empty_state(ui.icons.FOLDER, "Empty", "Nothing here")
+        ui.widgets.toggle("Toggle", True)
+        ui.widgets.badge("badge")
+        ui.widgets.spinner()
+        ui.widgets.progress_bar(0.5, "half")
+        ui.widgets.search_box("search", "text")
+        ui.widgets.empty_state(ui.icons.FOLDER, "Empty", "Nothing here")
         imgui.end()
         frames.append(app.ui.fonts.regular is not None)
 
@@ -56,7 +61,7 @@ def test_ui_runs_headless_and_cleans_up(make_app):
     assert app.ui.backdrop_color == (*ui.themes.rgb(ui.themes.DARK.backdrop), 1.0)     # known before the window
     app.run(max_frames=3)
     assert frames == [True, True, True]
-    assert not app.ui.is_active and ui.fonts.regular is None        # the context is gone, and so are its fonts
+    assert not app.ui.is_active and ui.appearance.fonts.regular is None        # the context is gone, and so are its fonts
 
 
 def test_panels_are_drawn_and_tracked(make_app):
@@ -124,11 +129,11 @@ def test_look_changes_take_effect_on_the_next_frame(make_app):
 
 
 def test_custom_themes(make_app):
-    ui.themes.register(ui.Theme(
+    ui.themes.register(ui.themes.Theme(
         name="forest", dark=True, text="#DDE5DC", text_dim="#7F8C7E", window="#1B211C", chrome="#141915",
         backdrop="#101411", popup="#222A23", border="#2F3A30", border_soft="#283229",
         frame=("#263027", "#2E3A2F", "#364437"), button=("#2A352B", "#354236", "#404F41"), accent=(0.36, 0.78, 0.47)))
-    spec = appshell.ApplicationSpec(name="Themed", window_class=appshell.HeadlessWindow)
+    spec = appshell.ApplicationSpec(name="Themed", window_class=HeadlessWindow)
     spec.ui.theme = "forest"
     app = appshell.Application(spec)
     colours = {}
@@ -212,7 +217,7 @@ def test_typing_keeps_keys_from_layers_and_shortcuts(make_app):
         app.window.post(KeyPressEvent(Key.A))
         app.window.post(KeyPressEvent(Key.DELETE))
         app.window.post(KeyPressEvent(Key.S, Mod.CTRL))
-        app.window.post(appshell.TextInputEvent("a"))
+        app.window.post(TextInputEvent("a"))
 
     script = app.push_layer(Script({4: keys}, draw))
     app.run(max_frames=6)
@@ -234,7 +239,7 @@ def test_mouse_goes_to_the_ui_only_where_the_ui_is(make_app):
         return lambda: imgui.get_io().add_mouse_pos_event(x, y)
 
     def click(x, y):
-        return lambda: app.window.post(appshell.MouseButtonPressEvent(x, y, appshell.MouseButton.LEFT))
+        return lambda: app.window.post(MouseButtonPressEvent(x, y, MouseButton.LEFT))
 
     script = app.push_layer(Script({
         1: hover(150, 150), 3: click(150, 150),         # over the window: the UI's
@@ -322,8 +327,8 @@ def test_menus_and_status_bar_registries(make_app):
 
 def test_content_rect_excludes_docked_panels(make_app):
     app = make_app(ui=True)
-    app.ui.panels.add(ui.FunctionPanel("Left", lambda: None, dock="left"))
-    app.ui.panels.add(ui.FunctionPanel("Bottom", lambda: None, dock="bottom"))
+    app.ui.panels.add(ui.panels.FunctionPanel("Left", lambda: None, dock="left"))
+    app.ui.panels.add(ui.panels.FunctionPanel("Bottom", lambda: None, dock="bottom"))
     rects = []
     app.push_layer(Script({3: lambda: rects.append(app.ui.content_rect)}))
     app.run(max_frames=3)
@@ -364,7 +369,7 @@ def test_notifications_stack_and_expire(make_app, monkeypatch):
 def test_layout_is_remembered_between_runs(make_app):
     def run_once():
         app = make_app(ui=True, name="Layout")
-        app.ui.panels.add(ui.FunctionPanel("Left", lambda: None, dock="left"))
+        app.ui.panels.add(ui.panels.FunctionPanel("Left", lambda: None, dock="left"))
         built = []
         app.push_layer(Script({2: lambda: built.append(dict(app.ui.dock._nodes))}))
         app.run(max_frames=2)
@@ -372,7 +377,7 @@ def test_layout_is_remembered_between_runs(make_app):
 
     first = run_once()
     assert set(first) == {"left", "center"}                 # no saved layout: the default one was built
-    assert (appshell.user_dir("Layout") / "layout.ini").read_text().count("Left") >= 1
+    assert (paths.user_dir("Layout") / "layout.ini").read_text().count("Left") >= 1
     assert run_once() == {}                                 # the saved layout was loaded instead
 
 

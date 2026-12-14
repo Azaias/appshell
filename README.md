@@ -54,19 +54,59 @@ python -m examples.layers_demo    # layers, transitions, suspend/resume, events;
 python -m examples.showcase       # a complete small application
 ```
 
+## Where things are
+
+The root has what the smallest application needs: `Application`, `ApplicationSpec` and
+`Layer`. The rest is grouped by who needs it:
+
+| Import | For |
+| --- | --- |
+| `appshell.core` | the application model: `Application`, `ApplicationSpec`, `Layer`, `LayerStack`, `Clock`, `Window` (the contract a window implements) |
+| `appshell.core.event` | every event class, `EventDispatcher` and `on`; your own events subclass `Event` |
+| `appshell.core.input` | polling (`Input`, `InputState`) and the codes `Key`, `Mod`, `MouseButton`, `CursorMode` |
+| `appshell.core.spec` | `ApplicationSpec`, `WindowSpec`, `GraphicsSpec`, `UISpec`, `FontSpec` |
+| `appshell.platform` | `HeadlessWindow`; `appshell.platform.glfw.GlfwWindow`; `imgui_backend.UIBackend` for backend authors |
+| `appshell.storage` | `Settings` and `paths` (`paths.user_dir`, `paths.resource_path`, ...) |
+| `appshell.log`, `appshell.filedialog` | logging helpers; the operating system's file dialogs, blocking |
+| `appshell.ui` | the UI kit: `UI`, `Panel`, `imgui`, and the modules `widgets`, `appearance`, `themes`, `icons`, `chrome`, `panels`, `dialogs`, `notifications`, `shortcuts`, `dragdrop` |
+
+`appshell.ui` is imported on first use (`from appshell import ui` or `appshell.ui`), so an
+application without the UI never loads ImGui.
+
+```python
+from appshell import Application, ApplicationSpec, Layer
+from appshell.core.event import KeyPressEvent, on
+from appshell.core.input import Key
+from appshell.platform import HeadlessWindow
+
+class Editor(Layer):
+    @on(KeyPressEvent)
+    def key(self, event):
+        if event.key == Key.ESCAPE:
+            self.app.request_close()
+            return True
+
+spec = ApplicationSpec(name="Editor", window_class=HeadlessWindow, remember_window=False)
+spec.ui.enabled = False
+app = Application(spec)
+app.push_layer(Editor)
+app.window.post(KeyPressEvent(Key.ESCAPE))
+app.run(max_frames=3)
+```
+
 ## The idea
 
 | Concept (C++ series) | Here |
 | --- | --- |
 | Core vs. App: reusable engine code, thin `main()` | `appshell` is the core; your layers are the app; `main()` configures, pushes layers, calls `run()` |
-| `Application` owns the window and the loop, one instance, global access | `appshell.Application`, `Application.get()` / `appshell.get_app()`; inside a layer `self.app` |
+| `Application` owns the window and the loop, one instance, global access | `appshell.Application`, `Application.get()`; inside a layer `self.app` |
 | `ApplicationSpecification`, `WindowSpecification` | `ApplicationSpec` → `WindowSpec` (→ `GraphicsSpec`), `UISpec` (→ `FontSpec`): dataclasses with defaults, `to_dict` / `from_dict` |
-| `Window` wraps GLFW, knows nothing about the application | `appshell.Window` (abstract), `GlfwWindow`, `HeadlessWindow`; reports through an event callback |
+| `Window` wraps GLFW, knows nothing about the application | `appshell.core.Window` (abstract), `GlfwWindow`, `HeadlessWindow`; reports through an event callback |
 | `Layer` with `OnEvent` / `OnUpdate` / `OnRender` | `appshell.Layer`: `on_attach`, `on_detach`, `on_event`, `on_update(dt)`, `on_render`, `on_ui_render`, `on_suspend`, `on_resume` |
-| Layer stack, overlays on top | `LayerStack`: `push_layer`, `push_overlay` |
+| Layer stack, overlays on top | `appshell.core.LayerStack`: `push_layer`, `push_overlay` |
 | `TransitionTo<T>()`, deferred to a safe point | `layer.transition_to(Other, *args)`; every stack change waits for the start of the next frame |
 | Suspending a layer instead of destroying it | `layer.suspend_to(Other)`, later `other.transition_to(that_instance)` |
-| Events, `EventDispatcher`, `Handled` stops propagation | event classes, `EventDispatcher`, `@appshell.on(Type)`, `match`; returning `True` consumes |
+| Events, `EventDispatcher`, `Handled` stops propagation | `appshell.core.event`: event classes, `EventDispatcher`, `@on(Type)`, `match`; returning `True` consumes |
 | Event queue for other threads | `app.queue_event(event)`, `app.defer(func)`, `app.run_in_background(func, on_done=...)` |
 
 What changed on the way to Python:
@@ -75,11 +115,11 @@ What changed on the way to Python:
   (the window and OpenGL exist by then) and releases them in `on_detach`. Layers pushed
   before `run()` are only recorded; nothing attaches before the window exists.
 - **An event's type is its class.** No `EventType` enum and no `GetStaticType`: `isinstance`,
-  `match event:` and `@appshell.on(KeyPressEvent)` do the dispatching. Your own events are
-  dataclasses deriving from `appshell.Event`.
+  `match event:` and `@on(KeyPressEvent)` do the dispatching. Your own events are
+  dataclasses deriving from `appshell.core.event.Event`.
 - **Updates run top to bottom**, like events (the topmost layer decides first); rendering runs
   bottom to top, so overlays draw last. Attaching is bottom to top, detaching the reverse.
-- **Polling is built from events**, so `appshell.Input` works with any window backend.
+- **Polling is built from events**, so `appshell.core.input.Input` works with any window backend.
 
 ### One frame
 
@@ -99,6 +139,10 @@ the window's refresh callback (`WindowSpec.redraw_on_resize`).
 ## Layers
 
 ```python
+import appshell
+from appshell.core.input import Input, Key
+
+
 class Game(appshell.Layer):
     def __init__(self, level):              # plain constructor: no window yet
         self.level = level
@@ -112,7 +156,7 @@ class Game(appshell.Layer):
     def on_update(self, dt):
         if self.player_died:
             self.transition_to(GameOver, score=self.score)      # replaces this layer next frame
-        elif appshell.Input.is_key_pressed(appshell.Key.P):
+        elif Input.is_key_pressed(Key.P):
             self.suspend_to(PauseMenu, self)                    # this layer stays alive, frozen
 
     def on_render(self): ...
@@ -131,15 +175,22 @@ included, is detached at shutdown, also when a layer raised.
 ## Events
 
 ```python
+import appshell
+from appshell.core.event import (
+    EventDispatcher, FileDropEvent, KeyPressEvent, MouseScrollEvent, WindowCloseEvent, WindowResizeEvent, on,
+)
+from appshell.core.input import Key
+
+
 class Editor(appshell.Layer):
     # 1. Marked methods: the default on_event calls them for their types.
-    @appshell.on(appshell.KeyPressEvent)
+    @on(KeyPressEvent)
     def key(self, event):
-        if event.key == appshell.Key.S and event.ctrl:
+        if event.key == Key.S and event.ctrl:
             self.save()
             return True                     # consumed: layers below never see it
 
-    @appshell.on(appshell.WindowCloseEvent)
+    @on(WindowCloseEvent)
     def closing(self, event):
         if self.unsaved:
             self.ui.dialogs.confirm("Discard changes?", on_yes=self.app.stop)
@@ -150,26 +201,27 @@ class Overlay(appshell.Layer):
     # 2. One function with pattern matching, or 3. the classic dispatcher.
     def on_event(self, event):
         match event:
-            case appshell.MouseScrollEvent(dy=dy):
+            case MouseScrollEvent(dy=dy):
                 self.zoom(dy)
                 return True
-            case appshell.FileDropEvent(paths=paths):
+            case FileDropEvent(paths=paths):
                 self.open(paths)
-        dispatcher = appshell.EventDispatcher(event)
-        dispatcher.dispatch(appshell.WindowResizeEvent, self.resized)
+        dispatcher = EventDispatcher(event)
+        dispatcher.dispatch(WindowResizeEvent, self.resized)
         return event.handled
 ```
 
 Built in: `WindowClose/Resize/Move/Focus/Minimize/Maximize/ContentScale`, `FileDrop`,
 `KeyPress` (with `repeat`), `KeyRelease`, `TextInput`, `MouseMove`, `MouseScroll`,
-`MouseButtonPress/Release`. Each has a `category` for coarse filtering
-(`event.in_category(appshell.EventCategory.MOUSE)`).
+`MouseButtonPress/Release`, all in `appshell.core.event` (`from appshell.core import event`
+then `event.KeyPressEvent` works too). Each has a `category` for coarse filtering
+(`event.in_category(EventCategory.MOUSE)`).
 
 Layers talk to each other the same way: `self.raise_event(ScoreChanged(10))` sends your own
 event through the stack now; `app.queue_event(...)` at the start of the next frame, from any
 thread. `app.request_close()` raises a `WindowCloseEvent` like the close button does.
 
-For state rather than moments, poll: `appshell.Input.is_key_down(Key.W)`, `is_key_pressed`
+For state rather than moments, poll: `Input.is_key_down(Key.W)` (from `appshell.core.input`), `is_key_pressed`
 (this frame only), `mouse_position()`, `mouse_delta()`, `scroll()`, `set_cursor_mode(...)`.
 
 ## Work off the main thread
@@ -189,24 +241,24 @@ the UI and OpenGL is allowed.
 chrome around your layers' own `on_ui_render`; everything in it is optional (`UISpec`).
 
 ```python
-from appshell import ui
-from appshell.ui import imgui, icons
+import appshell
+from appshell.ui import Panel, icons, imgui, panels, widgets
 
-class Outline(ui.Panel):
+class Outline(Panel):
     title, icon, dock = "Outline", icons.LIST, "left"      # slots: left, right, top, bottom, center; None floats
 
     def draw(self):
-        ui.section("Document")
-        ui.label("Name")                                    # form row: label column, field fills the rest
+        widgets.section("Document")
+        widgets.label("Name")                               # form row: label column, field fills the rest
         _, self.name = imgui.input_text("##name", self.name)
-        if ui.primary_button("Apply"):
-            ...
+        if widgets.primary_button("Apply"):
+            self.ui.notify("Applied", "success")            # self.ui: the running app.ui
 
 class EditorLayer(appshell.Layer):
     def on_attach(self):
         u = self.ui
         self.outline = u.panels.add(Outline())
-        u.panels.add(ui.LogPanel())                         # shows appshell.log output
+        u.panels.add(panels.LogPanel())                     # shows appshell.log output
         save = u.shortcuts.add("Ctrl+S", "Save", self.save, owner=self, allow_while_typing=True)
         u.menus.add("File", lambda: save.menu_item(), owner=self)
         u.statusbar.add_text(lambda: f"{self.app.fps:.0f} fps", side="right", owner=self)
@@ -216,6 +268,10 @@ class EditorLayer(appshell.Layer):
         for registry in (self.ui.shortcuts, self.ui.menus, self.ui.statusbar):
             registry.remove_all(self)
 ```
+
+In the list below `ui` is the running `app.ui` (or `self.ui` in a layer or panel); the
+classes behind it are in `appshell.ui.chrome`, `panels`, `dialogs`, `notifications` and
+`shortcuts`.
 
 - **Title bar and menus** (`ui.menus`, `ui.titlebar`): menus are registered, so several
   layers can contribute; `order` sorts them. With a custom title bar they sit in it, next to
@@ -229,10 +285,10 @@ class EditorLayer(appshell.Layer):
   (`ui.dock.assign("Title", "bottom")` gives them a default slot).
 - **Look**: `ui.theme = "light"`, `ui.scale = 1.5` (0 follows the monitor), `ui.accent = (r, g, b)`;
   all take effect at the next frame and never compound. Built-in themes: `dark`, `light`,
-  `midnight`, and ImGui's own three. A theme is a dozen colours:
-  `ui.themes.register(ui.Theme(name="forest", ...))`. Fonts are rebuilt at the effective
-  scale instead of being stretched; read `ui.fonts.regular / bold / title / mono` each time
-  you use them. Font Awesome 6 is merged into every font: `f"{icons.SAVE}  Save"`.
+  `midnight`, and ImGui's own three. A theme is a dozen colours, registered with
+  `themes.register(themes.Theme(name="forest", ...))` (`from appshell.ui import themes`).
+  Fonts are rebuilt at the effective scale instead of being stretched; read
+  `ui.fonts.regular / bold / title / mono` each time you use them. Font Awesome 6 is merged into every font: `f"{icons.SAVE}  Save"`.
 - **Feedback**: `ui.notify("Saved", "success")` (toast), `ui.status("Ready")` (status bar
   message), `ui.dialogs.message / confirm / ask / prompt / custom` (modal, queued, answered
   through callbacks; Enter picks the primary button, Escape the last).
@@ -245,11 +301,12 @@ class EditorLayer(appshell.Layer):
 - **Shortcuts** (`ui.shortcuts`): one registry dispatches them, labels menu items
   (`shortcut.menu_item()`) and fills the cheat sheet (F1). `scope="Outline"` limits one to
   while that panel has focus. A shortcut that runs consumes its key press.
-- **Widgets** (`appshell.ui`): `icon_button`, `toggle_button`, `primary_button`,
+- **Widgets** (`appshell.ui.widgets`): `icon_button`, `toggle_button`, `primary_button`,
   `danger_button`, `toggle`, `search_box`, `label`, `section`, `heading`, `badge`,
   `help_marker`, `empty_state`, `spinner`, `progress_bar`, `ellipsize`, the context managers
-  `font`, `colors`, `style`, `disabled`, sizes in `em()`, palette colours with `color("warning")`,
-  and `dragdrop` for dragging Python objects.
+  `font`, `colors`, `style`, `disabled`. `appshell.ui.appearance` has sizes in `em()`, palette
+  colours with `color("warning")`, `accent()` and `fonts`; `appshell.ui.dragdrop` drags
+  Python objects.
 
 ### The UI and your own rendering
 
@@ -302,20 +359,22 @@ else there, that path is untested so far.
 ## Settings and files
 
 ```python
+from appshell.storage import Settings, paths
+
 @dataclass
-class Settings(appshell.Settings):
+class MySettings(Settings):
     theme: str = "dark"
     recent: list[str] = field(default_factory=list)
 
-settings = Settings.load("My App")      # <user dir>/My App/settings.json; defaults if missing or broken
+settings = MySettings.load("My App")      # <user dir>/My App/settings.json; defaults if missing or broken
 settings.theme = "light"
 settings.save()
 ```
 
-`appshell.user_dir(name)` is `%APPDATA%/name` on Windows, `~/Library/Application Support/name`
+`paths.user_dir(name)` is `%APPDATA%/name` on Windows, `~/Library/Application Support/name`
 on macOS, `$XDG_CONFIG_HOME/name` elsewhere. The window's size, position and maximized state
 (`window.json`) and the panel layout (`layout.ini`) live there too. Set the `APPSHELL_HOME`
-environment variable to redirect all of it, e.g. in tests. `appshell.resource_path(...)`
+environment variable to redirect all of it, e.g. in tests. `paths.resource_path(...)`
 finds your data files from a source checkout and from a frozen executable alike.
 
 `appshell.log` has two loggers, `"appshell"` (the package) and `"app"` (yours:
@@ -341,18 +400,24 @@ OS title bar.
 `app.window.gl` is a `moderngl` context (also `moderngl.get_context()`), OpenGL 3.3 core by
 default (`GraphicsSpec`). In `on_render` the window's framebuffer is bound, sized and cleared
 to `WindowSpec.clear_color` (default: the theme's backdrop). `app.screenshot(path)` saves the
-next frame. A different windowing library plugs in as a `appshell.Window` subclass
-(`ApplicationSpec.window_class`).
+next frame. A different windowing library plugs in as an `appshell.core.Window` subclass
+(`ApplicationSpec.window_class`); its ImGui binding derives from
+`appshell.platform.imgui_backend.UIBackend`.
 
 ## Testing
 
-`appshell.HeadlessWindow` runs the whole loop, UI frames included, without a window or a GPU:
+`appshell.platform.HeadlessWindow` runs the whole loop, UI frames included, without a window or a GPU:
 
 ```python
-spec = appshell.ApplicationSpec(name="Test", window_class=appshell.HeadlessWindow)
+import appshell
+from appshell.core.event import KeyPressEvent
+from appshell.core.input import Key
+from appshell.platform import HeadlessWindow
+
+spec = appshell.ApplicationSpec(name="Test", window_class=HeadlessWindow)
 app = appshell.Application(spec)
 layer = app.push_layer(MyLayer)
-app.window.post(appshell.KeyPressEvent(appshell.Key.ENTER))    # as if the OS had sent it
+app.window.post(KeyPressEvent(Key.ENTER))    # as if the OS had sent it
 app.run(max_frames=3)
 ```
 
@@ -371,7 +436,8 @@ With PyInstaller, the package's fonts and the GLFW library have to go into the b
 pyinstaller app.py --collect-data appshell --collect-binaries glfw_extended
 ```
 
-The custom title bar works in the frozen executable as it does from source. (If you copied
+The fonts are found through `appshell.storage.paths`, inside the bundle as from source,
+and the custom title bar works in the frozen executable as it does from source. (If you copied
 the `appshell/` folder into your project instead of installing it, use
 `--add-data "path/to/appshell/data;appshell/data"` in place of `--collect-data appshell`.)
 
@@ -379,16 +445,25 @@ the `appshell/` folder into your project instead of installing it, use
 
 ```
 appshell/
-  core/        application, layer, layer_stack, events, input, window (abstract), spec, clock, log, paths,
-               filedialog
-  platform/    glfw/ (window + ImGui backend), headless.py, filedialog_win32.py, filedialog_pfd.py
-  ui/          ui (app.ui), titlebar, statusbar, dock, panel, dialogs, notifications, shortcuts,
-               themes, appearance (fonts and scale), widgets, icons, log_panel, dragdrop
-  settings.py  Settings base class
-  data/fonts/  Noto Sans (SIL OFL 1.1), Font Awesome 6 Free Solid (SIL OFL 1.1); licenses beside them
-examples/      hello, layers_demo, showcase
+  core/          the application model: application, clock, layer, layer stack, window contract
+    event/       event base and dispatch, keyboard, mouse and window events (one public namespace)
+    input.py     polling, and the Key, Mod, MouseButton and CursorMode codes
+    spec.py      ApplicationSpec, WindowSpec, GraphicsSpec, UISpec, FontSpec
+  platform/      headless.py, imgui_backend.py (shared UIBackend), glfw/ (window + ImGui backend)
+  storage/       paths, settings (Settings base class), atomic JSON writes
+  filedialog/    the blocking calls, the shared native implementation, Windows and portable adapters
+  log.py         loggers and LogBuffer
+  ui/            _session (app.ui), dialogs, notifications, shortcuts, themes, appearance (fonts and
+                 scale), widgets, icons, dragdrop
+    chrome/      titlebar (with MenuBar), statusbar, dock
+    panels/      base (Panel, FunctionPanel, PanelManager), log_panel
+  data/fonts/    Noto Sans (SIL OFL 1.1), Font Awesome 6 Free Solid (SIL OFL 1.1); licenses beside them
+examples/        hello, layers_demo, showcase
 tests/
 ```
+
+A new panel goes in `ui/panels/`, a new widget in `ui/widgets.py`, and a new window event in
+`core/event/_window.py`, exported from `core/event/__init__.py`.
 
 ## License
 

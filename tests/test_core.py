@@ -4,40 +4,43 @@ import time
 from dataclasses import dataclass, field
 
 import appshell
-from appshell import Key, Mod
-from appshell import Clock
+from appshell.core import Clock
+from appshell.core.event import Event, EventCategory, KeyPressEvent, MouseButtonPressEvent, WindowCloseEvent, on
+from appshell.core.input import Key, Mod, MouseButton
+from appshell.platform import HeadlessWindow
+from appshell.storage import Settings, paths
 from appshell.storage._jsonfile import read_json, write_json
 
 
 # ---------- Events ---------- #
 def test_event_categories_and_modifiers():
-    press = appshell.KeyPressEvent(Key.S, Mod.CTRL | Mod.SHIFT)
+    press = KeyPressEvent(Key.S, Mod.CTRL | Mod.SHIFT)
     assert press.ctrl and press.shift and not press.alt
-    assert press.category & appshell.EventCategory.KEYBOARD and press.category & appshell.EventCategory.INPUT
-    assert not press.category & appshell.EventCategory.MOUSE
-    click = appshell.MouseButtonPressEvent(1, 2, appshell.MouseButton.LEFT)
-    assert click.category & appshell.EventCategory.MOUSE_BUTTON and (click.x, click.y) == (1, 2)
-    assert appshell.WindowCloseEvent().category & appshell.EventCategory.WINDOW
+    assert press.category & EventCategory.KEYBOARD and press.category & EventCategory.INPUT
+    assert not press.category & EventCategory.MOUSE
+    click = MouseButtonPressEvent(1, 2, MouseButton.LEFT)
+    assert click.category & EventCategory.MOUSE_BUTTON and (click.x, click.y) == (1, 2)
+    assert WindowCloseEvent().category & EventCategory.WINDOW
     assert Key(99999) is Key.UNKNOWN            # a key this version has no name for
     assert not press.handled
 
 
 def test_custom_events_are_plain_dataclasses(make_app):
     @dataclass(slots=True, eq=False)
-    class ScoreChanged(appshell.Event):
+    class ScoreChanged(Event):
         score: int = 0
 
     seen = []
 
     class Hud(appshell.Layer):
-        @appshell.on(ScoreChanged)
+        @on(ScoreChanged)
         def changed(self, event):
             seen.append(event.score)
             return True
 
     app = make_app()
     app.push_layer(Hud)
-    assert ScoreChanged(3).category == appshell.EventCategory.CUSTOM
+    assert ScoreChanged(3).category == EventCategory.CUSTOM
     assert app.raise_event(ScoreChanged(7)) is True and seen == [7]
 
 
@@ -48,7 +51,7 @@ def test_spec_round_trip():
     spec.window.clear_color = (0.1, 0.2, 0.3, 1.0)
     spec.ui.theme = "light"
     spec.ui.fonts.size = 18.0
-    spec.window_class = appshell.HeadlessWindow       # classes are left out of the data
+    spec.window_class = HeadlessWindow       # classes are left out of the data
     data = json.loads(json.dumps(spec.to_dict()))
     assert "window_class" not in data
     back = appshell.ApplicationSpec.from_dict({**data, "from_a_newer_version": 1})
@@ -61,7 +64,7 @@ def test_spec_round_trip():
 
 # ---------- Settings ---------- #
 @dataclass
-class NotesSettings(appshell.Settings):
+class NotesSettings(Settings):
     theme: str = "dark"
     recent: list[str] = field(default_factory=list)
     scale: float = 0.0
@@ -73,7 +76,7 @@ def test_settings_round_trip(tmp_path):
     settings.theme = "light"
     settings.recent.append("a.txt")
     assert settings.save() is True
-    path = appshell.user_dir("Notes") / "settings.json"
+    path = paths.user_dir("Notes") / "settings.json"
     assert path.is_relative_to(tmp_path) and json.loads(path.read_text())["theme"] == "light"
     again = NotesSettings.load("Notes")
     assert again.theme == "light" and again.recent == ["a.txt"] and again == settings
@@ -98,10 +101,10 @@ def test_json_files_are_written_atomically(tmp_path):
 
 # ---------- Paths ---------- #
 def test_user_dir_follows_appshell_home(tmp_path):
-    folder = appshell.user_dir("My App", create=False)
+    folder = paths.user_dir("My App", create=False)
     assert folder == tmp_path / "home" / "My App" and not folder.exists()
-    assert appshell.user_dir("My App").is_dir()
-    assert appshell.data_path("fonts", "NotoSans-Regular.ttf").is_file()
+    assert paths.user_dir("My App").is_dir()
+    assert paths.data_path("fonts", "NotoSans-Regular.ttf").is_file()
 
 
 # ---------- Clock ---------- #

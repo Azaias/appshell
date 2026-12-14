@@ -2,7 +2,7 @@
 A panel that shows the application's log: level filters with counts, search, clear, copy
 and follow-the-tail scrolling.
 
-    app.ui.panels.add(appshell.ui.LogPanel())      # collects the "appshell" and "app" loggers itself
+    app.ui.panels.add(appshell.ui.panels.LogPanel())      # collects the "appshell" and "app" loggers itself
     appshell.log.info("Ready")
 """
 import logging

@@ -66,7 +66,7 @@ class Input:
     """
     Static access to the running application's input:
 
-        if appshell.Input.is_key_down(appshell.Key.W):
+        if Input.is_key_down(Key.W):
             self.position += forward * speed * dt
 
     Everything reads as "nothing pressed" while no application exists.

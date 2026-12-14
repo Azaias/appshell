@@ -1,8 +1,10 @@
 """
 User settings as a dataclass saved to JSON in the application's user directory.
 
+    from appshell.storage import Settings
+
     @dataclass
-    class NotesSettings(appshell.Settings):
+    class NotesSettings(Settings):
         theme: str = "dark"
         recent_files: list[str] = field(default_factory=list)
 
@@ -36,7 +38,7 @@ class Settings:
 
     @classmethod
     def load(cls, app_name: str | None = None, *, path=None):
-        """ Read from `path`, or from `FILE_NAME` in `appshell.user_dir(app_name)`. """
+        """ Read from `path`, or from `FILE_NAME` in `paths.user_dir(app_name)`. """
         target = Path(path) if path is not None else user_dir(app_name or "Application", create=False) / cls.FILE_NAME
         settings = None
         if target.exists():

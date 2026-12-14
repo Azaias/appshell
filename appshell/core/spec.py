@@ -146,8 +146,8 @@ class ApplicationSpec(_Spec):
     window: WindowSpec = field(default_factory=WindowSpec)
     ui: UISpec = field(default_factory=UISpec)
     # Where per-user files go (window placement, panel layout). None: a folder named after
-    # the application in the OS's per-user location, see `appshell.user_dir`.
+    # the application in the OS's per-user location, see `appshell.storage.paths.user_dir`.
     user_dir: AnyPath | None = None
     remember_window: bool = True  # restore the window's size, position and maximized state
-    # The windowing backend, a `appshell.Window` subclass. None: GLFW.
+    # The windowing backend, an `appshell.core.Window` subclass. None: GLFW.
     window_class: type | None = None

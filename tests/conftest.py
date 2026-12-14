@@ -1,6 +1,7 @@
 import pytest
 
 import appshell
+from appshell.platform import HeadlessWindow
 
 
 @pytest.fixture(autouse=True)
@@ -15,7 +16,7 @@ def isolated(tmp_path, monkeypatch):
 def make_app():
     """ An application on the headless window: `make_app()` without UI, `make_app(ui=True)` with. """
     def make(ui: bool = False, name: str = "Test") -> appshell.Application:
-        spec = appshell.ApplicationSpec(name=name, window_class=appshell.HeadlessWindow)
+        spec = appshell.ApplicationSpec(name=name, window_class=HeadlessWindow)
         spec.ui.enabled = ui
         return appshell.Application(spec)
     return make

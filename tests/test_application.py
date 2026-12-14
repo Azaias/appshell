@@ -4,12 +4,16 @@ import time
 import pytest
 
 import appshell
-from appshell import Key, KeyPressEvent, KeyReleaseEvent, MouseButton, WindowCloseEvent
+from appshell.core.event import (
+    KeyPressEvent, KeyReleaseEvent, MouseButtonPressEvent, MouseMoveEvent, WindowCloseEvent, WindowFocusEvent,
+    WindowResizeEvent, on,
+)
+from appshell.core.input import Input, Key, MouseButton
 
 
 def test_run_opens_and_closes_the_window(make_app):
     app = make_app()
-    assert appshell.get_app() is app and not app.window.created
+    assert appshell.Application.get() is app and not app.window.created
     app.run(max_frames=3)
     assert app.frame == 3 and app.window.frames_presented == 3
     assert not app.window.created
@@ -37,7 +41,7 @@ def test_close_request_can_be_vetoed(make_app):
         def __init__(self):
             self.asked = 0
 
-        @appshell.on(WindowCloseEvent)
+        @on(WindowCloseEvent)
         def closing(self, event):
             self.asked += 1
             return self.asked == 1      # refuse once, then let it close
@@ -151,7 +155,7 @@ def test_refresh_renders_while_events_are_being_polled(make_app):
 
     class Layer(appshell.Layer):
         def on_event(self, event):
-            if isinstance(event, appshell.WindowResizeEvent):
+            if isinstance(event, WindowResizeEvent):
                 self.app.window.refresh()
                 frames.append(("during poll", self.app.frame))
 
@@ -160,7 +164,7 @@ def test_refresh_renders_while_events_are_being_polled(make_app):
 
     app = make_app()
     app.push_layer(Layer)
-    app.window.post(appshell.WindowResizeEvent(800, 600))
+    app.window.post(WindowResizeEvent(800, 600))
     app.run(max_frames=2)
     assert frames == [("render", 1), ("during poll", 1), ("render", 2)]
 
@@ -170,18 +174,18 @@ def test_input_polling_follows_events(make_app):
 
     class Layer(appshell.Layer):
         def on_update(self, dt):
-            seen[self.app.frame] = (appshell.Input.is_key_down(Key.W), appshell.Input.is_key_pressed(Key.W),
-                                    appshell.Input.is_key_released(Key.W), appshell.Input.mouse_position(),
-                                    appshell.Input.is_mouse_button_down(MouseButton.RIGHT))
+            seen[self.app.frame] = (Input.is_key_down(Key.W), Input.is_key_pressed(Key.W),
+                                    Input.is_key_released(Key.W), Input.mouse_position(),
+                                    Input.is_mouse_button_down(MouseButton.RIGHT))
             window = self.app.window
             if self.app.frame == 1:
                 window.post(KeyPressEvent(Key.W))
-                window.post(appshell.MouseMoveEvent(40, 30, 40, 30))
-                window.post(appshell.MouseButtonPressEvent(40, 30, MouseButton.RIGHT))
+                window.post(MouseMoveEvent(40, 30, 40, 30))
+                window.post(MouseButtonPressEvent(40, 30, MouseButton.RIGHT))
             elif self.app.frame == 3:
                 window.post(KeyReleaseEvent(Key.W))
             elif self.app.frame == 4:
-                window.post(appshell.WindowFocusEvent(False))
+                window.post(WindowFocusEvent(False))
 
     app = make_app()
     app.push_layer(Layer)
@@ -191,7 +195,7 @@ def test_input_polling_follows_events(make_app):
     assert seen[3] == (True, False, False, (40, 30), True)
     assert seen[4] == (False, False, True, (40, 30), True)
     assert seen[5][4] is False                                      # losing focus lets go of everything
-    assert appshell.Input.is_key_down(Key.W) is False                 # and without an application: nothing is down
+    assert Input.is_key_down(Key.W) is False                 # and without an application: nothing is down
 
 
 def test_layers_added_before_run_can_be_found(make_app):

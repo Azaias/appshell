@@ -18,6 +18,16 @@ themes, crisp fonts, toasts, shortcuts and dialogs.
     app = appshell.Application(appshell.ApplicationSpec(name="Hello"))
     app.push_layer(Hello)
     app.run()
+
+The rest is grouped by who needs it:
+
+    appshell.core          the application model: Application, Layer, LayerStack, Clock,
+                           Window, and the `event`, `input` and `spec` namespaces
+    appshell.platform      window implementations (HeadlessWindow; GlfwWindow in .glfw)
+    appshell.storage       Settings and file locations (`paths`)
+    appshell.log           logging helpers and the buffer behind the log panel
+    appshell.filedialog    the operating system's file dialogs, blocking
+    appshell.ui            the UI kit (loads ImGui, so it is imported on first use)
 """
 # GLFW first: whichever glfw3 library a process loads first is the one everything uses,
 # and the build with custom title bar support has to win over the one imgui_bundle ships.
@@ -26,32 +36,15 @@ try:
 except ImportError:     # no GLFW at all: only HeadlessWindow will work
     pass
 
+from typing import TYPE_CHECKING
+
+from . import core, filedialog, log, platform, storage
 from ._version import __version__
-from . import filedialog, log
-from .core._application import Application
-from .core._clock import Clock
-from .core.event import (
-    Event, EventCategory, EventDispatcher, FileDropEvent, KeyEvent, KeyPressEvent,
-    KeyReleaseEvent, MouseButtonEvent, MouseButtonPressEvent, MouseButtonReleaseEvent,
-    MouseEvent, MouseMoveEvent, MouseScrollEvent, TextInputEvent, WindowCloseEvent, WindowContentScaleEvent,
-    WindowEvent, WindowFocusEvent, WindowMaximizeEvent, WindowMinimizeEvent, WindowMoveEvent,
-    WindowResizeEvent, on,
-)
-from .core.input import CursorMode, Input, InputState, Key, Mod, MouseButton
-from .core._layer import Layer
-from .core._layer_stack import LayerStack
-from .core.spec import ApplicationSpec, FontSpec, GraphicsSpec, UISpec, WindowSpec
-from .core._window import Window
-from .platform.headless import HeadlessWindow
-from .storage import Settings, paths
-from .storage.paths import app_home, app_root, data_path, resource_path, user_dir
+from .core import Application, ApplicationSpec, Layer
 
-get_app = Application.get
-
-
-def get_window() -> Window:
-    """ The running application's window. """
-    return Application.get().window
+if TYPE_CHECKING:
+    from . import ui
+del TYPE_CHECKING
 
 
 def __getattr__(name: str):
@@ -62,13 +55,11 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | {"ui"})
+
+
 __all__ = [
-    "Application", "ApplicationSpec", "Clock", "CursorMode", "Event", "EventCategory", "EventDispatcher",
-    "FileDropEvent", "FontSpec", "GraphicsSpec", "HeadlessWindow", "Input", "InputState", "Key", "KeyEvent",
-    "KeyPressEvent", "KeyReleaseEvent", "Layer", "LayerStack", "Mod", "MouseButton", "MouseButtonEvent",
-    "MouseButtonPressEvent", "MouseButtonReleaseEvent", "MouseEvent", "MouseMoveEvent", "MouseScrollEvent",
-    "Settings", "TextInputEvent", "UISpec", "Window", "WindowCloseEvent", "WindowContentScaleEvent",
-    "WindowEvent", "WindowFocusEvent", "WindowMaximizeEvent", "WindowMinimizeEvent", "WindowMoveEvent",
-    "WindowResizeEvent", "WindowSpec", "__version__", "app_home", "app_root", "data_path", "filedialog",
-    "get_app", "get_window", "log", "on", "paths", "resource_path", "user_dir",
+    "Application", "ApplicationSpec", "Layer", "__version__",
+    "core", "filedialog", "log", "platform", "storage",
 ]

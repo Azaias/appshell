@@ -3,37 +3,30 @@ The UI kit: an ImGui-based interface with the chrome an application needs (title
 menus, status bar, dock space, panels, dialogs, toasts, shortcuts), themes and crisp fonts
 at any display scale, and a set of small widgets.
 
-    import appshell
-    from appshell import ui
-    from appshell.ui import imgui, icons
+    from appshell.ui import Panel, imgui, widgets
 
-`app.ui` is the `UI` object; everything else here is building blocks to draw with.
+    class Inspector(Panel):
+        title = "Inspector"
+
+        def draw(self):
+            widgets.section("Document")
+            if widgets.primary_button("Check"):
+                self.ui.notify("Checked", "success")
+
+`app.ui` is the `UI` object; everything else here is building blocks to draw with:
+`chrome` (title bar, menus, status bar, dock space), `panels`, `dialogs`, `notifications`,
+`shortcuts`, `themes`, `appearance` (fonts, colours, `em` sizing), `icons`, `widgets` and
+`dragdrop`.
 """
 from imgui_bundle import imgui
 
 from . import appearance, dragdrop, icons, themes, widgets
-from ..platform.imgui_backend import UIBackend
+from . import chrome, dialogs, notifications, panels, shortcuts
 from ._session import UI
-from .appearance import accent, color, em, fonts
-from .chrome import DockSpace, MenuBar, StatusBar, Titlebar
-from .dialogs import Dialog, Dialogs, FileDialog
-from .notifications import Notifications, Toast
-from .panels import FunctionPanel, LogPanel, Panel, PanelManager
-from .shortcuts import Shortcut, ShortcutRegistry, parse_chord
-from .themes import Theme
-from .widgets import (badge, centered_text, col32, colors, danger_button, disabled, ellipsize, empty_state, font,
-                      heading, help_marker, icon_button, label, label_column_width, primary_button, progress_bar,
-                      search_box, section, spinner, style, style_color, text_size, toggle, toggle_button, tooltip)
+from .panels import Panel
 
 __all__ = [
-    "imgui", "appearance", "dragdrop", "icons", "themes",
-    "accent", "color", "em", "fonts",
-    "UI", "UIBackend", "Theme",
-    "Panel", "FunctionPanel", "PanelManager", "LogPanel",
-    "MenuBar", "Titlebar", "StatusBar", "DockSpace",
-    "Dialog", "Dialogs", "FileDialog", "Notifications", "Toast",
-    "Shortcut", "ShortcutRegistry", "parse_chord",
-    "badge", "centered_text", "col32", "colors", "danger_button", "disabled", "ellipsize", "empty_state", "font",
-    "heading", "help_marker", "icon_button", "label", "label_column_width", "primary_button", "progress_bar",
-    "search_box", "section", "spinner", "style", "style_color", "text_size", "toggle", "toggle_button", "tooltip",
+    "UI", "Panel", "imgui",
+    "appearance", "chrome", "dialogs", "dragdrop", "icons", "notifications",
+    "panels", "shortcuts", "themes", "widgets",
 ]

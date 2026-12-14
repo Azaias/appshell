@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import appshell
+from appshell.storage import paths
 
 pytestmark = pytest.mark.window
 
@@ -99,7 +100,7 @@ def test_window_size_title_and_placement_are_remembered():
     assert seen["size"] == (640, 400)               # exactly the client size asked for, title bar or not
     assert seen["framebuffer"][0] >= 640 and seen["title"] == "Renamed"
     assert seen["resized"] == (700, 450)
-    saved = json.loads((appshell.user_dir("Placement") / "window.json").read_text())
+    saved = json.loads((paths.user_dir("Placement") / "window.json").read_text())
     assert (saved["width"], saved["height"], saved["x"], saved["y"]) == (700, 450, 120, 140)
 
     app = make_app("Placement")

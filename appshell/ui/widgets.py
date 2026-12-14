@@ -24,7 +24,7 @@ def style_color(col) -> imgui.ImVec4:
 
 @contextmanager
 def font(which):
-    """ `with ui.font(ui.fonts.bold): ...` (does nothing for None, i.e. before fonts are built). """
+    """ `with widgets.font(appearance.fonts.bold): ...` (does nothing for None, i.e. before fonts are built). """
     if which is None:
         yield
         return
@@ -37,7 +37,7 @@ def font(which):
 
 @contextmanager
 def colors(**overrides):
-    """ `with ui.colors(button=vec4, text=vec4): ...` using `imgui.Col_` names. """
+    """ `with widgets.colors(button=vec4, text=vec4): ...` using `imgui.Col_` names. """
     for name, value in overrides.items():
         imgui.push_style_color(getattr(imgui.Col_, name).value, value)
     try:
@@ -48,7 +48,7 @@ def colors(**overrides):
 
 @contextmanager
 def style(**overrides):
-    """ `with ui.style(frame_rounding=8.0, item_spacing=(4, 4)): ...` using `imgui.StyleVar_` names. """
+    """ `with widgets.style(frame_rounding=8.0, item_spacing=(4, 4)): ...` using `imgui.StyleVar_` names. """
     for name, value in overrides.items():
         if isinstance(value, (tuple, list)):
             value = imgui.ImVec2(*value)
@@ -258,7 +258,7 @@ def label(text: str, tip: str = "") -> None:
     The left half of a form row: draws the label and leaves the next widget filling the rest
     of the line. Give that widget a hidden label:
 
-        ui.label("Speed")
+        widgets.label("Speed")
         changed, speed = imgui.slider_float("##speed", speed, 0.0, 10.0)
     """
     column = label_column_width()

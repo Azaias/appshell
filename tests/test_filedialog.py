@@ -10,8 +10,11 @@ from pathlib import Path
 import pytest
 
 import appshell
-from appshell import Key, KeyPressEvent, filedialog
+from appshell import filedialog
+from appshell.core.event import KeyPressEvent
+from appshell.core.input import Key
 from appshell.filedialog import _native
+from appshell.platform import HeadlessWindow
 from appshell.ui import imgui
 
 
@@ -91,7 +94,7 @@ def test_dialogs_belong_to_the_application_window(shown, make_app):
     filedialog.open_file(owner=app.window)
     filedialog.open_file(owner=42)
     assert [call["owner"] for call in shown] == [None, None, 42]        # (a headless window has no OS handle)
-    app.window.__class__ = type("Native", (appshell.HeadlessWindow,), {"native_handle": 77})
+    app.window.__class__ = type("Native", (HeadlessWindow,), {"native_handle": 77})
     filedialog.open_file()
     assert shown[-1]["owner"] == 77
 
@@ -181,7 +184,7 @@ def test_file_dialogs_queue_and_answer_through_callbacks(shown, make_app, tmp_pa
     first = shown[0]
     assert (first["title"], first["folder"], first["filters"]) == ("Open Image", tmp_path, [("Images", ["*.png", "*.jpg"])])
     assert shown[2]["name"] == "scene.json"
-    assert isinstance(seen["request"], appshell.ui.FileDialog) and not dialogs.is_open
+    assert isinstance(seen["request"], appshell.ui.dialogs.FileDialog) and not dialogs.is_open
 
 
 def test_a_file_dialog_is_modal_and_off_the_main_thread(shown, make_app, tmp_path):
@@ -223,4 +226,4 @@ def test_a_failing_file_dialog_counts_as_cancelled(shown, make_app, caplog):
     assert answers == ["cancelled"]
     assert "no dialogs here" in caplog.text
     with pytest.raises(RuntimeError):
-        appshell.ui.Dialogs().pick_folder()             # no application to run it
+        appshell.ui.dialogs.Dialogs().pick_folder()             # no application to run it

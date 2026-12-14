@@ -1,9 +1,13 @@
 """
 A window that isn't one: no OS window, no OpenGL. For unit tests and tools.
 
-    spec = appshell.ApplicationSpec(window_class=appshell.HeadlessWindow)
+    from appshell.core.event import KeyPressEvent
+    from appshell.core.input import Key
+    from appshell.platform import HeadlessWindow
+
+    spec = appshell.ApplicationSpec(window_class=HeadlessWindow)
     app = appshell.Application(spec)
-    app.window.post(appshell.KeyPressEvent(appshell.Key.A))     # delivered at the next poll
+    app.window.post(KeyPressEvent(Key.A))     # delivered at the next poll
     app.run(max_frames=3)
 
 With the UI enabled it runs real ImGui frames (laid out, never drawn), so panels, menus and

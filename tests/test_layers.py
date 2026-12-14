@@ -1,7 +1,11 @@
 import pytest
 
 import appshell
-from appshell import Key, KeyPressEvent, MouseScrollEvent
+from appshell.core import LayerStack
+from appshell.core.event import (
+    EventDispatcher, KeyPressEvent, MouseButtonPressEvent, MouseScrollEvent, WindowResizeEvent, on,
+)
+from appshell.core.input import Key
 
 
 def test_frame_order(make_app, recorder):
@@ -48,12 +52,12 @@ def test_on_decorator_and_dispatcher():
     seen = []
 
     class Base(appshell.Layer):
-        @appshell.on(KeyPressEvent)
+        @on(KeyPressEvent)
         def key(self, event):
             seen.append(("base key", event.key))
             return True
 
-        @appshell.on(appshell.MouseButtonPressEvent, MouseScrollEvent)
+        @on(MouseButtonPressEvent, MouseScrollEvent)
         def mouse(self, event):
             seen.append(("mouse", type(event).__name__))
 
@@ -67,12 +71,12 @@ def test_on_decorator_and_dispatcher():
     assert not child.on_event(event) and not event.handled
     assert Base().on_event(KeyPressEvent(Key.C)) is True
     child.on_event(MouseScrollEvent(0, 0, 0, 1))
-    child.on_event(appshell.WindowResizeEvent(10, 10))        # nobody listens
+    child.on_event(WindowResizeEvent(10, 10))        # nobody listens
     assert seen == [("child key", Key.B), ("base key", Key.C), ("mouse", "MouseScrollEvent")]
 
     # The dispatcher on its own: only the matching type runs, and its result sets `handled`.
     event = KeyPressEvent(Key.D)
-    dispatcher = appshell.EventDispatcher(event)
+    dispatcher = EventDispatcher(event)
     assert dispatcher.dispatch(MouseScrollEvent, lambda e: True) is False
     assert dispatcher.dispatch(KeyPressEvent, lambda e: True) is True
     assert event.handled
@@ -208,7 +212,7 @@ def test_push_and_pop_while_running(make_app, recorder):
 
 
 def test_layer_stack_rules():
-    stack = appshell.LayerStack()
+    stack = LayerStack()
     a, b, top = appshell.Layer(), appshell.Layer(), appshell.Layer()
     stack.push_layer(a)
     stack.push_overlay(top)

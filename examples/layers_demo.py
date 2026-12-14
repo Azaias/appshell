@@ -18,7 +18,8 @@ import math
 import moderngl
 
 import appshell
-from appshell import Key
+from appshell.core.event import EventDispatcher, KeyPressEvent, MouseButtonPressEvent, WindowResizeEvent, on
+from appshell.core.input import Input, Key
 
 from examples._run import run
 
@@ -105,16 +106,16 @@ class SceneLayer(appshell.Layer):
         self.program["u_dim"] = self.dim
         self.quad.render(moderngl.TRIANGLES, vertices=3)
 
-    # Handlers declared with @appshell.on run for their event type; returning True consumes it.
-    @appshell.on(appshell.MouseButtonPressEvent)
-    def _on_click(self, event: appshell.MouseButtonPressEvent):
+    # Handlers declared with @on run for their event type; returning True consumes it.
+    @on(MouseButtonPressEvent)
+    def _on_click(self, event: MouseButtonPressEvent):
         width, height = self.app.window.get_size()
         self.pulse = (event.x / max(width, 1), 1.0 - event.y / max(height, 1))
         self.pulse_age = 0.0
         return True
 
-    @appshell.on(appshell.KeyPressEvent)
-    def _on_key(self, event: appshell.KeyPressEvent):
+    @on(KeyPressEvent)
+    def _on_key(self, event: KeyPressEvent):
         if event.repeat:
             return False
         if event.key == Key.NUM_1 and not isinstance(self, FlameLayer):
@@ -152,11 +153,11 @@ class PauseLayer(appshell.Layer):
 
     def on_event(self, event):
         # The classic way to handle events: one function, dispatched by type.
-        dispatcher = appshell.EventDispatcher(event)
-        dispatcher.dispatch(appshell.KeyPressEvent, self._on_key)
+        dispatcher = EventDispatcher(event)
+        dispatcher.dispatch(KeyPressEvent, self._on_key)
         return event.handled
 
-    def _on_key(self, event: appshell.KeyPressEvent) -> bool:
+    def _on_key(self, event: KeyPressEvent) -> bool:
         if event.key == Key.P and not event.repeat:
             self.transition_to(self.scene)      # an instance: the suspended layer comes back
             return True
@@ -172,20 +173,20 @@ class OverlayLayer(appshell.Layer):
     def on_event(self, event):
         # Structural pattern matching reads well for a handful of cases.
         match event:
-            case appshell.KeyPressEvent(key=Key.SPACE, repeat=False):
+            case KeyPressEvent(key=Key.SPACE, repeat=False):
                 self.spaces += 1
                 appshell.log.info(f"Overlay consumed Space ({self.spaces})")
                 return True
-            case appshell.KeyPressEvent(key=Key.ESCAPE):
+            case KeyPressEvent(key=Key.ESCAPE):
                 self.app.request_close()
                 return True
-            case appshell.WindowResizeEvent(width=width, height=height):
+            case WindowResizeEvent(width=width, height=height):
                 appshell.log.debug(f"Resized to {width} x {height}")
         return False
 
     def on_update(self, dt):
         # Polling, for things that are states rather than moments.
-        if appshell.Input.is_key_down(Key.LEFT_SHIFT) and math.fmod(self.app.time, 1.0) < dt:
+        if Input.is_key_down(Key.LEFT_SHIFT) and math.fmod(self.app.time, 1.0) < dt:
             appshell.log.info("Shift is held")
 
 
