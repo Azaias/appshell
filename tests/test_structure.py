@@ -19,6 +19,7 @@ from appshell.core import event
 PACKAGE = Path(appshell.__file__).parent
 ROOT = PACKAGE.parent
 HEAVY = ("imgui_bundle", "appshell.ui", "moderngl")
+APPLICATION_IMPORTS = ("appshell.core._application", "appshell.core.Application", "appshell.Application")
 
 
 def run_python(code: str) -> str:
@@ -39,7 +40,15 @@ def test_the_export_lists():
         "Application", "ApplicationSpec", "Layer", "LayerStack", "Clock", "Window",
         "event", "input", "spec",
     ]
-    assert len(event.__all__) == 23 and len(set(event.__all__)) == 23
+    assert event.__all__ == [
+        "Event", "EventCategory", "EventDispatcher", "on",
+        "KeyEvent", "KeyPressEvent", "KeyReleaseEvent", "TextInputEvent",
+        "MouseEvent", "MouseMoveEvent", "MouseScrollEvent", "MouseButtonEvent",
+        "MouseButtonPressEvent", "MouseButtonReleaseEvent",
+        "WindowEvent", "WindowCloseEvent", "WindowResizeEvent", "WindowMoveEvent",
+        "WindowFocusEvent", "WindowMinimizeEvent", "WindowMaximizeEvent",
+        "WindowContentScaleEvent", "FileDropEvent",
+    ]
     ui = importlib.import_module("appshell.ui")
     assert ui.__all__ == [
         "UI", "Panel", "imgui",
@@ -242,7 +251,7 @@ def test_only_the_application_chooses_a_backend_or_ui():
 def test_platform_knows_nothing_of_the_application_or_ui_kit():
     for module in MODULES:
         if module.startswith("appshell.platform"):
-            assert not _touches(module, "appshell.ui", "appshell.core._application", "appshell.core.input"), module
+            assert not _touches(module, *APPLICATION_IMPORTS, "appshell.ui", "appshell.core.input"), module
 
 
 def test_events_stand_alone():
@@ -250,8 +259,8 @@ def test_events_stand_alone():
     for module in MODULES:
         if not module.startswith("appshell.core.event."):
             continue
-        assert not _touches(module, "appshell.core.input", "appshell.core._application", "appshell.platform",
-                            "appshell.ui", "appshell.core._window"), module
+        assert not _touches(module, *APPLICATION_IMPORTS, "appshell.core.input", "appshell.platform",
+                            "appshell.ui", "appshell.core._window", "appshell.core.Window"), module
         internal = {t for t in _touches(module, "appshell.core.event") if t != "appshell.core.event._base"
                     and not t.startswith("appshell.core.event._base.")}
         assert not internal, f"{module} imports {internal}"
@@ -263,7 +272,8 @@ def test_events_stand_alone():
 def test_independent_parts_import_no_framework():
     for module in MODULES:
         if module.startswith(("appshell.storage", "appshell.log")):
-            assert not _touches(module, "appshell.core", "appshell.platform", "appshell.ui"), module
+            assert not _touches(module, "appshell.core", "appshell.platform", "appshell.ui",
+                                "appshell.Application", "appshell.ApplicationSpec", "appshell.Layer"), module
     for module in ("appshell.core.spec", "appshell.core._codes", "appshell.core._clock"):
         assert not _touches(module, "appshell"), module
 

@@ -36,6 +36,10 @@ app.run()
 pip install appshell
 ```
 
+**Upgrading from 0.2.x?** Version 0.3.0 moves many imports, including events, input codes
+and UI widgets. See the [0.3.0 migration guide](https://github.com/Azaias/appshell/blob/v0.3.0/docs/migrating-to-0.3.0.md)
+for the old and new names. Saved settings and window layouts still work.
+
 Python 3.12 or newer. This installs `glfw`, `moderngl`, `pillow`, `imgui-bundle==1.6.3`
 (pinned: the UI kit relies on that version's binding signatures) and, on Windows,
 `glfw-extended` for the custom title bar. An application that sets `spec.ui.enabled = False`

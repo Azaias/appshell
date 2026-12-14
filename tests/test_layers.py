@@ -3,7 +3,7 @@ import pytest
 import appshell
 from appshell.core import LayerStack
 from appshell.core.event import (
-    EventDispatcher, KeyPressEvent, MouseButtonPressEvent, MouseScrollEvent, WindowResizeEvent, on,
+    EventDispatcher, KeyEvent, KeyPressEvent, MouseButtonPressEvent, MouseScrollEvent, WindowResizeEvent, on,
 )
 from appshell.core.input import Key
 
@@ -80,6 +80,14 @@ def test_on_decorator_and_dispatcher():
     assert dispatcher.dispatch(MouseScrollEvent, lambda e: True) is False
     assert dispatcher.dispatch(KeyPressEvent, lambda e: True) is True
     assert event.handled
+
+
+def test_dispatch_to_an_event_base_class():
+    event = KeyPressEvent(Key.A)
+    dispatcher = EventDispatcher(event)
+    assert dispatcher.dispatch(KeyEvent, lambda key: key is event)
+    assert event.handled
+    assert not dispatcher.dispatch(KeyPressEvent, lambda key: True)
 
 
 def test_transition_is_deferred_and_takes_arguments(make_app):
