@@ -14,8 +14,8 @@ import logging
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from .core.jsonfile import read_json, write_json
-from .core.paths import user_dir
+from ._jsonfile import read_json, write_json
+from .paths import user_dir
 
 _log = logging.getLogger("appshell")
 

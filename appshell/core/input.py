@@ -3,10 +3,13 @@ Polling input, for continuous things ("is W held?") where events ("W was just pr
 the wrong shape. The state is built from the same events layers receive, so it is the same
 whatever the windowing backend, and it follows every OS window the application owns.
 """
-from .events import (
-    CursorMode, Event, Key, KeyPressEvent, KeyReleaseEvent, MouseButton, MouseButtonPressEvent,
-    MouseButtonReleaseEvent, MouseMoveEvent, MouseScrollEvent, WindowFocusEvent,
+from ._codes import CursorMode, Key, Mod, MouseButton
+from .event import (
+    Event, KeyPressEvent, KeyReleaseEvent, MouseButtonPressEvent, MouseButtonReleaseEvent, MouseMoveEvent,
+    MouseScrollEvent, WindowFocusEvent,
 )
+
+__all__ = ["Input", "InputState", "Key", "Mod", "MouseButton", "CursorMode"]
 
 
 class InputState:
@@ -71,7 +74,7 @@ class Input:
 
     @staticmethod
     def _state() -> InputState | None:
-        from .application import Application
+        from ._application import Application
         app = Application.instance()
         return app.input if app is not None else None
 
@@ -127,13 +130,13 @@ class Input:
 
     @staticmethod
     def set_cursor_mode(mode: CursorMode) -> None:
-        from .application import Application
+        from ._application import Application
         app = Application.instance()
         if app is not None:
             app.window.set_cursor_mode(mode)
 
     @staticmethod
     def cursor_mode() -> CursorMode:
-        from .application import Application
+        from ._application import Application
         app = Application.instance()
         return app.window.get_cursor_mode() if app is not None else CursorMode.NORMAL

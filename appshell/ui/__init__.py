@@ -11,19 +11,16 @@ at any display scale, and a set of small widgets.
 """
 from imgui_bundle import imgui
 
-from . import appearance, dragdrop, icons, themes
+from . import appearance, dragdrop, icons, themes, widgets
+from ..platform.imgui_backend import UIBackend
+from ._session import UI
 from .appearance import accent, color, em, fonts
-from .backend import UIBackend
+from .chrome import DockSpace, MenuBar, StatusBar, Titlebar
 from .dialogs import Dialog, Dialogs, FileDialog
-from .dock import DockSpace
-from .log_panel import LogPanel
 from .notifications import Notifications, Toast
-from .panel import FunctionPanel, Panel, PanelManager
+from .panels import FunctionPanel, LogPanel, Panel, PanelManager
 from .shortcuts import Shortcut, ShortcutRegistry, parse_chord
-from .statusbar import StatusBar
 from .themes import Theme
-from .titlebar import MenuBar, Titlebar
-from .ui import UI
 from .widgets import (badge, centered_text, col32, colors, danger_button, disabled, ellipsize, empty_state, font,
                       heading, help_marker, icon_button, label, label_column_width, primary_button, progress_bar,
                       search_box, section, spinner, style, style_color, text_size, toggle, toggle_button, tooltip)

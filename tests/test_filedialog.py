@@ -1,5 +1,5 @@
 """
-File dialogs without the operating system's: `filedialog._show`, where every request ends
+File dialogs without the operating system's: `filedialog._native.show`, where every request ends
 up, is replaced. (The real dialogs are exercised in test_window.py.)
 """
 import logging
@@ -11,6 +11,7 @@ import pytest
 
 import appshell
 from appshell import Key, KeyPressEvent, filedialog
+from appshell.filedialog import _native
 from appshell.ui import imgui
 
 
@@ -33,7 +34,7 @@ def shown(monkeypatch):
             raise reply
         return list(reply)
 
-    monkeypatch.setattr(filedialog, "_show", show)
+    monkeypatch.setattr(_native, "show", show)
     return calls
 
 
@@ -60,13 +61,13 @@ class Steps(appshell.Layer):
 
 
 def test_filters_are_normalized():
-    assert filedialog.normalize_filters(None) == []
-    assert filedialog.normalize_filters([("Images", "*.png *.jpg;*.gif, bmp"), ("Text", [".txt", "README*"]),
+    assert _native.normalize_filters(None) == []
+    assert _native.normalize_filters([("Images", "*.png *.jpg;*.gif, bmp"), ("Text", [".txt", "README*"]),
                                          ("All files", "*")]) == [
         ("Images", ["*.png", "*.jpg", "*.gif", "*.bmp"]), ("Text", ["*.txt", "README*"]), ("All files", ["*"])]
     for bad in (["*.png"], [("Images", "")], [("Images", [])], [("a", "b", "c")]):
         with pytest.raises(ValueError):
-            filedialog.normalize_filters(bad)
+            _native.normalize_filters(bad)
 
 
 def test_blocking_functions(shown, tmp_path):
@@ -98,16 +99,16 @@ def test_dialogs_belong_to_the_application_window(shown, make_app):
 def test_where_a_dialog_starts(tmp_path):
     file = tmp_path / "notes.txt"
     file.write_text("x")
-    assert filedialog._start_folder(None) == ""
-    assert filedialog._start_folder(tmp_path) == str(tmp_path)
-    assert filedialog._start_folder(file) == str(tmp_path)              # a file: beside it
-    assert filedialog._start_folder(tmp_path / "not yet.txt") == str(tmp_path)
-    assert filedialog._start_folder(tmp_path / "no" / "such" / "folder") == ""
+    assert _native._start_folder(None) == ""
+    assert _native._start_folder(tmp_path) == str(tmp_path)
+    assert _native._start_folder(file) == str(tmp_path)              # a file: beside it
+    assert _native._start_folder(tmp_path / "not yet.txt") == str(tmp_path)
+    assert _native._start_folder(tmp_path / "no" / "such" / "folder") == ""
 
 
 def test_the_portable_backend_asks_pfd(monkeypatch, tmp_path):
     import imgui_bundle
-    from appshell.platform import filedialog_pfd
+    from appshell.filedialog import _pfd as filedialog_pfd
     made = []
 
     class Opt:

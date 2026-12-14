@@ -7,10 +7,10 @@ Switching state is switching layers, which replaces a `switch (state)` in the ma
 """
 from typing import TYPE_CHECKING, TypeVar
 
-from .events import Event, EventDispatcher
+from .event import Event, EventDispatcher
 
 if TYPE_CHECKING:
-    from .application import Application
+    from ._application import Application
 
 _L = TypeVar("_L", bound="Layer")
 
@@ -101,7 +101,7 @@ class Layer:
     # ---------- State ---------- #
     @property
     def app(self) -> "Application":
-        from .application import Application
+        from ._application import Application
         return Application.get()
 
     @property

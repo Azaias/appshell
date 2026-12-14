@@ -5,14 +5,14 @@ from typing import Callable
 
 import moderngl
 
-from ...core.events import (
-    CursorMode, FileDropEvent, Key, KeyPressEvent, KeyReleaseEvent, Mod, MouseButton, MouseButtonPressEvent,
-    MouseButtonReleaseEvent, MouseMoveEvent, MouseScrollEvent, TextInputEvent, WindowCloseEvent,
-    WindowContentScaleEvent, WindowFocusEvent, WindowMaximizeEvent, WindowMinimizeEvent, WindowMoveEvent,
-    WindowResizeEvent,
+from ...core._codes import CursorMode, Key, Mod, MouseButton
+from ...core._window import Color, Window
+from ...core.event import (
+    FileDropEvent, KeyPressEvent, KeyReleaseEvent, MouseButtonPressEvent, MouseButtonReleaseEvent, MouseMoveEvent,
+    MouseScrollEvent, TextInputEvent, WindowCloseEvent, WindowContentScaleEvent, WindowFocusEvent,
+    WindowMaximizeEvent, WindowMinimizeEvent, WindowMoveEvent, WindowResizeEvent,
 )
 from ...core.spec import UISpec, WindowSpec
-from ...core.window import Color, Window
 from ._lib import glfw, supports_custom_titlebar
 
 _log = logging.getLogger("appshell")

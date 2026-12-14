@@ -27,24 +27,24 @@ except ImportError:     # no GLFW at all: only HeadlessWindow will work
     pass
 
 from ._version import __version__
-from .core import filedialog, log, paths
-from .core.application import Application
-from .core.clock import Clock
-from .core.events import (
-    CursorMode, Event, EventCategory, EventDispatcher, FileDropEvent, Key, KeyEvent, KeyPressEvent,
-    KeyReleaseEvent, Mod, MouseButton, MouseButtonEvent, MouseButtonPressEvent, MouseButtonReleaseEvent,
+from . import filedialog, log
+from .core._application import Application
+from .core._clock import Clock
+from .core.event import (
+    Event, EventCategory, EventDispatcher, FileDropEvent, KeyEvent, KeyPressEvent,
+    KeyReleaseEvent, MouseButtonEvent, MouseButtonPressEvent, MouseButtonReleaseEvent,
     MouseEvent, MouseMoveEvent, MouseScrollEvent, TextInputEvent, WindowCloseEvent, WindowContentScaleEvent,
     WindowEvent, WindowFocusEvent, WindowMaximizeEvent, WindowMinimizeEvent, WindowMoveEvent,
     WindowResizeEvent, on,
 )
-from .core.input import Input, InputState
-from .core.layer import Layer
-from .core.layer_stack import LayerStack
-from .core.paths import app_home, app_root, data_path, resource_path, user_dir
+from .core.input import CursorMode, Input, InputState, Key, Mod, MouseButton
+from .core._layer import Layer
+from .core._layer_stack import LayerStack
 from .core.spec import ApplicationSpec, FontSpec, GraphicsSpec, UISpec, WindowSpec
-from .core.window import Window
+from .core._window import Window
 from .platform.headless import HeadlessWindow
-from .settings import Settings
+from .storage import Settings, paths
+from .storage.paths import app_home, app_root, data_path, resource_path, user_dir
 
 get_app = Application.get
 

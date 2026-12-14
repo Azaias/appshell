@@ -3,7 +3,7 @@ import ctypes
 from imgui_bundle import imgui
 
 from ...core.spec import UISpec
-from ...ui.backend import UIBackend
+from ..imgui_backend import UIBackend
 from ._lib import glfw
 
 _capsule_name = ctypes.pythonapi.PyCapsule_GetName

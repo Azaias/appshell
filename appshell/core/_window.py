@@ -9,7 +9,8 @@ headless one for tests) and leaves room for more than one window.
 from abc import ABC, abstractmethod
 from typing import Any, Callable
 
-from .events import CursorMode, Event, WindowCloseEvent
+from ._codes import CursorMode
+from .event import Event, WindowCloseEvent
 from .spec import UISpec, WindowSpec
 
 Color = tuple[float, float, float, float]
@@ -19,7 +20,7 @@ class Window(ABC):
     def __init__(self, spec: WindowSpec | None = None, ui_spec: UISpec | None = None):
         self.spec = spec if spec is not None else WindowSpec()
         self.ui_spec = ui_spec if ui_spec is not None else UISpec(enabled=False)
-        # The ImGui backend bound to this window (a `appshell.ui.backend.UIBackend`), created
+        # The ImGui backend bound to this window (a `appshell.platform.imgui_backend.UIBackend`), created
         # in `create()` when the UI is enabled.
         self.ui_backend = None
         self._event_callback: Callable[[Event], Any] | None = None

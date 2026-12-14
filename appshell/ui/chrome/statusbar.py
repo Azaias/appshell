@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from imgui_bundle import imgui
 
-from . import appearance, icons, widgets
+from .. import appearance, icons, widgets
 
 _ICONS = {"info": icons.INFO, "success": icons.CHECK, "warning": icons.WARNING, "error": icons.ERROR}
 

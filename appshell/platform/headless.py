@@ -9,9 +9,10 @@ A window that isn't one: no OS window, no OpenGL. For unit tests and tools.
 With the UI enabled it runs real ImGui frames (laid out, never drawn), so panels, menus and
 shortcuts can be exercised without a display.
 """
-from ..core.events import CursorMode, Event
+from ..core._codes import CursorMode
+from ..core._window import Color, Window
+from ..core.event import Event
 from ..core.spec import UISpec, WindowSpec
-from ..core.window import Color, Window
 
 
 class HeadlessWindow(Window):
@@ -42,7 +43,7 @@ class HeadlessWindow(Window):
     def create(self) -> None:
         self.created = True
         if self.ui_spec.enabled:
-            from ..ui.backend import UIBackend
+            from .imgui_backend import UIBackend
             self.ui_backend = UIBackend(self.ui_spec)
             self.ui_backend.display_size = self._size
             self.ui_backend.init()

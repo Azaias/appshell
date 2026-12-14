@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 
 import appshell
 from appshell import Key, Mod
-from appshell.core.clock import Clock
-from appshell.core.jsonfile import read_json, write_json
+from appshell import Clock
+from appshell.storage._jsonfile import read_json, write_json
 
 
 # ---------- Events ---------- #

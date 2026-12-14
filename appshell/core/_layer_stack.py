@@ -8,8 +8,8 @@ updates (the topmost layer gets the first say).
 import logging
 from typing import Iterator, TypeVar
 
-from .events import Event
-from .layer import Layer
+from .event import Event
+from ._layer import Layer
 
 _log = logging.getLogger("appshell")
 _L = TypeVar("_L", bound=Layer)

@@ -14,8 +14,8 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from ..core.paths import data_path
 from ..core.spec import FontSpec
+from ..storage.paths import data_path
 from . import themes
 from .themes import Theme
 

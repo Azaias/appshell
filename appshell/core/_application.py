@@ -21,15 +21,15 @@ import time
 from pathlib import Path
 from typing import Any, Callable, ClassVar, TypeVar
 
-from . import paths
-from .clock import Clock
-from .events import Event, EventCategory, WindowCloseEvent
+from ..storage import paths
+from ..storage._jsonfile import read_json, write_json
+from ._clock import Clock
+from ._layer import Layer
+from ._layer_stack import LayerStack, make_layer
+from ._window import Window
+from .event import Event, EventCategory, WindowCloseEvent
 from .input import InputState
-from .jsonfile import read_json, write_json
-from .layer import Layer
-from .layer_stack import LayerStack, make_layer
 from .spec import ApplicationSpec
-from .window import Window
 
 _log = logging.getLogger("appshell")
 _L = TypeVar("_L", bound=Layer)
@@ -76,7 +76,7 @@ class Application:
 
         self.ui = None
         if self.spec.ui.enabled:
-            from ..ui.ui import UI
+            from ..ui._session import UI
             self.ui = UI(self)
 
     # ---------- Global access ---------- #

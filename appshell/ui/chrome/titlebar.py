@@ -28,7 +28,7 @@ from typing import Any, Callable
 
 from imgui_bundle import imgui
 
-from . import appearance, widgets
+from .. import appearance, widgets
 
 _CLOSE_HOVERED = (0.77, 0.17, 0.11, 1.0)     # the close button's red on Windows
 _CLOSE_ACTIVE = (0.62, 0.14, 0.09, 1.0)

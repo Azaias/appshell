@@ -17,7 +17,8 @@ from typing import Any, Callable
 
 from imgui_bundle import imgui
 
-from ..core.events import Key, KeyPressEvent
+from ..core.event import KeyPressEvent
+from ..core.input import Key
 from . import appearance, widgets
 
 GLOBAL = "General"      # heading of unscoped shortcuts in the cheat sheet

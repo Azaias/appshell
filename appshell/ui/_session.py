@@ -21,16 +21,17 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from ..core.events import (CursorMode, Event, KeyPressEvent, MouseButtonPressEvent, MouseMoveEvent,
-                           MouseScrollEvent, TextInputEvent, WindowContentScaleEvent)
+from ..core.event import (Event, KeyPressEvent, MouseButtonPressEvent, MouseMoveEvent, MouseScrollEvent,
+                          TextInputEvent, WindowContentScaleEvent)
+from ..core.input import CursorMode
 from . import appearance, themes
+from .chrome.dock import DockSpace
+from .chrome.statusbar import StatusBar
+from .chrome.titlebar import MenuBar, Titlebar, reserve_hidden_edges
 from .dialogs import Dialogs
-from .dock import DockSpace
 from .notifications import Notifications
-from .panel import PanelManager
+from .panels.base import PanelManager
 from .shortcuts import ShortcutRegistry
-from .statusbar import StatusBar
-from .titlebar import MenuBar, Titlebar, reserve_hidden_edges
 
 _log = logging.getLogger("appshell")
 

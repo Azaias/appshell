@@ -31,7 +31,7 @@ from typing import Any, Callable
 
 from imgui_bundle import imgui
 
-from . import appearance
+from .. import appearance
 
 
 class Panel:

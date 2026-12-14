@@ -9,9 +9,9 @@ import logging
 
 from imgui_bundle import imgui
 
-from ..core import log
-from . import appearance, icons, widgets
-from .panel import Panel
+from ... import log
+from .. import appearance, icons, widgets
+from .base import Panel
 
 _LEVELS = (
     # (lowest level number, name, icon, palette colour)

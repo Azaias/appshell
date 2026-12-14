@@ -37,7 +37,7 @@ from typing import Any, Callable, Sequence
 
 from imgui_bundle import imgui
 
-from ..core import filedialog
+from ..filedialog import _native
 from . import appearance, icons, widgets
 
 _log = logging.getLogger("appshell")
@@ -152,7 +152,7 @@ class Dialogs:
 
     # ---------- The operating system's file dialogs ---------- #
     def open_file(self, title: str = "Open", on_open: Callable[[Path], Any] | None = None, folder=None,
-                  filters: Sequence[filedialog.Filter] | None = None,
+                  filters: Sequence[_native.Filter] | None = None,
                   on_cancel: Callable[[], Any] | None = None) -> FileDialog:
         """
         Ask for an existing file; `on_open(path)` gets it. `filters` limits what is listed:
@@ -161,13 +161,13 @@ class Dialogs:
         return self._file_dialog("open", title, on_open, on_cancel, folder, "", filters)
 
     def open_files(self, title: str = "Open", on_open: Callable[[list[Path]], Any] | None = None, folder=None,
-                   filters: Sequence[filedialog.Filter] | None = None,
+                   filters: Sequence[_native.Filter] | None = None,
                    on_cancel: Callable[[], Any] | None = None) -> FileDialog:
         """ Ask for any number of existing files; `on_open(paths)` gets the list. """
         return self._file_dialog("open_multiple", title, on_open, on_cancel, folder, "", filters)
 
     def save_file(self, title: str = "Save As", on_save: Callable[[Path], Any] | None = None, folder=None,
-                  name: str = "", filters: Sequence[filedialog.Filter] | None = None,
+                  name: str = "", filters: Sequence[_native.Filter] | None = None,
                   on_cancel: Callable[[], Any] | None = None) -> FileDialog:
         """
         Ask where to save, suggesting the file name `name`; `on_save(path)` gets the answer.
@@ -185,7 +185,7 @@ class Dialogs:
             raise RuntimeError("File dialogs need the application: use `app.ui.dialogs`")
         # (Filters are checked here, where a mistake in them can still be raised to the caller.)
         return self.show(FileDialog(mode, title, on_done, on_cancel, folder, name,
-                                    filedialog.normalize_filters(filters)))
+                                    _native.normalize_filters(filters)))
 
     def cancel_all(self) -> None:
         """ Forget every dialog. An OS file dialog on screen stays until the user closes it; its answer is dropped. """
@@ -283,7 +283,7 @@ class Dialogs:
             _log.error("The %r file dialog could not be shown: %s", dialog.title, error)
             dialog._state = "answered"          # as if cancelled
 
-        self._app.run_in_background(filedialog._show, dialog.mode, dialog.title, dialog.folder, dialog.name,
+        self._app.run_in_background(_native.show, dialog.mode, dialog.title, dialog.folder, dialog.name,
                                     dialog.filters, self._app.window.native_handle,
                                     on_done=answered, on_error=failed)
 
