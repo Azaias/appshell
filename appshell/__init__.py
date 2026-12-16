@@ -22,9 +22,9 @@ themes, crisp fonts, toasts, shortcuts and dialogs.
 The rest is grouped by who needs it:
 
     appshell.core          the application model: Application, Layer, LayerStack, Clock,
-                           Window, and the `event`, `input` and `spec` namespaces
+                           Window, and the `event`, `input`, `paths` and `spec` namespaces
     appshell.platform      window implementations (HeadlessWindow; GlfwWindow in .glfw)
-    appshell.storage       Settings and file locations (`paths`)
+    appshell.storage       user settings saved as JSON
     appshell.log           logging helpers and the buffer behind the log panel
     appshell.filedialog    the operating system's file dialogs, blocking
     appshell.ui            the UI kit (loads ImGui, so it is imported on first use)
@@ -38,25 +38,24 @@ except ImportError:     # no GLFW at all: only HeadlessWindow will work
 
 from typing import TYPE_CHECKING
 
-from . import core, filedialog, log, platform, storage
+from . import core, filedialog, log, platform
 from ._version import __version__
 from .core import Application, ApplicationSpec, Layer
 
 if TYPE_CHECKING:
-    from . import ui
+    from . import storage, ui
 del TYPE_CHECKING
 
 
 def __getattr__(name: str):
-    # `appshell.ui` loads on first use, so an application without a UI never imports ImGui.
-    if name == "ui":
+    if name in ("storage", "ui"):
         import importlib
-        return importlib.import_module(".ui", __name__)
+        return importlib.import_module(f".{name}", __name__)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def __dir__() -> list[str]:
-    return sorted(set(globals()) | {"ui"})
+    return sorted(set(globals()) | {"storage", "ui"})
 
 
 __all__ = [

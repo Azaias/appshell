@@ -12,12 +12,15 @@ User settings as a dataclass saved to JSON in the application's user directory.
     settings.theme = "light"
     settings.save()
 """
+import json
 import logging
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from ._jsonfile import read_json, write_json
-from .paths import user_dir
+from .core._atomic_file import write_text_atomic as _write_text_atomic
+from .core.paths import user_dir as _user_dir
+
+__all__ = ["Settings"]
 
 _log = logging.getLogger("appshell")
 
@@ -39,11 +42,11 @@ class Settings:
     @classmethod
     def load(cls, app_name: str | None = None, *, path=None):
         """ Read from `path`, or from `FILE_NAME` in `paths.user_dir(app_name)`. """
-        target = Path(path) if path is not None else user_dir(app_name or "Application", create=False) / cls.FILE_NAME
+        target = Path(path) if path is not None else _user_dir(app_name or "Application", create=False) / cls.FILE_NAME
         settings = None
         if target.exists():
             try:
-                data = read_json(target)
+                data = json.loads(target.read_text(encoding="utf-8"))
                 names = {f.name for f in fields(cls) if f.init}
                 settings = cls(**{key: value for key, value in data.items() if key in names})
             except (OSError, ValueError, TypeError, AttributeError) as error:
@@ -63,7 +66,7 @@ class Settings:
         self._path = Path(path)
         data = {key: value for key, value in asdict(self).items() if not key.startswith("_")}
         try:
-            write_json(self._path, data)
+            _write_text_atomic(self._path, json.dumps(data, indent=2) + "\n")
             return True
         except OSError as error:
             _log.warning("Could not save settings to %s: %s", self._path, error)

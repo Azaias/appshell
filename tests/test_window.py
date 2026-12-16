@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import appshell
-from appshell.storage import paths
+from appshell.core import paths
 
 pytestmark = pytest.mark.window
 

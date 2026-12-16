@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 
@@ -9,6 +10,7 @@ from appshell.core.event import (
     WindowResizeEvent, on,
 )
 from appshell.core.input import Input, Key, MouseButton
+from appshell.platform import HeadlessWindow
 
 
 def test_run_opens_and_closes_the_window(make_app):
@@ -147,6 +149,85 @@ def test_shutdown_callbacks_run_after_layers_detach(make_app, recorder):
     app.on_shutdown(lambda: log.append(("shutdown", app.window.created)))
     app.run(max_frames=1)
     assert log[-2:] == ["a.detach", ("shutdown", True)]         # the window is still there for them
+
+
+class PlacementWindow(HeadlessWindow):
+    restored = None
+    placement = None
+
+    def set_placement(self, placement):
+        assert self.created
+        self.restored = placement
+
+    def get_placement(self):
+        return self.placement
+
+
+def placement_app(**kwargs):
+    spec = appshell.ApplicationSpec(name="Notes", window_class=PlacementWindow, **kwargs)
+    spec.ui.enabled = False
+    return appshell.Application(spec)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_placement_across_launches(tmp_path, explicit):
+    folder = tmp_path / "profile" if explicit else tmp_path / "home" / "Notes"
+    override = str(folder) if explicit else None
+    first = placement_app(user_dir=override)
+    first.window.placement = {"x": 20, "width": 900}
+    first.run(max_frames=1)
+    assert first.window.restored is None
+    assert json.loads((folder / "window.json").read_text()) == first.window.placement
+    second = placement_app(user_dir=override)
+    second.run(max_frames=1)
+    assert second.window.restored == first.window.placement
+    if explicit:
+        assert not (tmp_path / "home").exists()
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_placement_lookup_leaves_missing_directory_absent(tmp_path, explicit):
+    folder = tmp_path / "profile" if explicit else tmp_path / "home" / "Notes"
+    app = placement_app(user_dir=folder if explicit else None)
+    app.run(max_frames=1)
+    assert not folder.exists()
+    created = app.user_dir
+    assert created == folder and created.is_dir() and app.user_dir is created
+
+
+@pytest.mark.parametrize("contents", [b"{bad json", b"[]", b"\xff"])
+def test_bad_placement_is_ignored(tmp_path, contents):
+    (tmp_path / "window.json").write_bytes(contents)
+    app = placement_app(user_dir=tmp_path)
+    app.run(max_frames=1)
+    assert app.window.restored is None
+
+
+def test_disabled_placement_skips_both_read_and_write(tmp_path):
+    path = tmp_path / "window.json"
+    path.write_bytes(b'{"x":1}')
+    app = placement_app(user_dir=tmp_path, remember_window=False)
+    app.window.placement = {"x": 2}
+    app.run(max_frames=1)
+    assert app.window.restored is None and path.read_bytes() == b'{"x":1}'
+
+
+def test_failed_placement_save_does_not_interrupt_shutdown(tmp_path, monkeypatch, recorder):
+    log = []
+
+    def fail_replace(source, destination):
+        log.append("save")
+        raise PermissionError("destination in use")
+
+    monkeypatch.setattr("os.replace", fail_replace)
+    app = placement_app(user_dir=tmp_path)
+    app.window.placement = {"x": 20}
+    app.push_layer(recorder("layer", log))
+    app.on_shutdown(lambda: log.append("shutdown"))
+    app.run(max_frames=1)
+    assert log[-3:] == ["save", "layer.detach", "shutdown"]
+    assert not app.window.created and appshell.Application.instance() is None
+    assert not list(tmp_path.iterdir())
 
 
 def test_refresh_renders_while_events_are_being_polled(make_app):

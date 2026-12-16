@@ -6,10 +6,10 @@ import pytest
 
 import appshell
 from appshell import ui
+from appshell.core import paths
 from appshell.core.event import KeyPressEvent, MouseButtonPressEvent, TextInputEvent
 from appshell.core.input import Key, Mod, MouseButton
 from appshell.platform import HeadlessWindow
-from appshell.storage import paths
 from appshell.ui import imgui
 from appshell.ui.shortcuts import parse_chord
 

@@ -1,15 +1,17 @@
 import json
 import logging
+import sys
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import appshell
-from appshell.core import Clock
+from appshell.core import Clock, paths
+from appshell.core._atomic_file import write_text_atomic
 from appshell.core.event import Event, EventCategory, KeyPressEvent, MouseButtonPressEvent, WindowCloseEvent, on
 from appshell.core.input import Key, Mod, MouseButton
 from appshell.platform import HeadlessWindow
-from appshell.storage import Settings, paths
-from appshell.storage._jsonfile import read_json, write_json
+from appshell.storage import Settings
 
 
 # ---------- Events ---------- #
@@ -72,6 +74,7 @@ class NotesSettings(Settings):
 
 def test_settings_round_trip(tmp_path):
     settings = NotesSettings.load("Notes")
+    assert not (tmp_path / "home").exists()
     assert settings.theme == "dark" and settings.recent == []
     settings.theme = "light"
     settings.recent.append("a.txt")
@@ -87,16 +90,35 @@ def test_settings_loading_is_forgiving(tmp_path):
     path.write_text('{"theme": "light", "removed_field": 1}')
     settings = NotesSettings.load(path=path)
     assert settings.theme == "light" and settings.scale == 0.0      # unknown key ignored, missing one defaulted
+    assert settings.save()
+    assert json.loads(path.read_text()) == {"theme": "light", "recent": [], "scale": 0.0}
     path.write_text("{ not json")
     assert NotesSettings.load(path=path).theme == "dark"            # unreadable: defaults, no exception
     assert NotesSettings.load(path=tmp_path / "missing.json").save() is True
 
 
-def test_json_files_are_written_atomically(tmp_path):
-    path = tmp_path / "deep" / "data.json"
-    write_json(path, {"a": [1, 2, 3]})
-    assert read_json(path) == {"a": [1, 2, 3]}
-    assert [p.name for p in path.parent.iterdir()] == ["data.json"]     # no temporary file left behind
+def test_failed_settings_save_preserves_original(tmp_path, monkeypatch):
+    path = tmp_path / "settings.json"
+    original = b'{"theme":"light"}'
+    path.write_bytes(original)
+    settings = NotesSettings.load(path=path)
+    settings.theme = "dark"
+
+    def fail_replace(source, destination):
+        assert Path(source).parent == path.parent and destination == path
+        raise PermissionError("destination in use")
+
+    monkeypatch.setattr("os.replace", fail_replace)
+    assert settings.save() is False
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_atomic_text_uses_utf8_and_lf(tmp_path):
+    path = tmp_path / "deep" / "data.txt"
+    write_text_atomic(path, "café\nsecond line\n")
+    assert path.read_bytes() == b"caf\xc3\xa9\nsecond line\n"
+    assert list(path.parent.iterdir()) == [path]
 
 
 # ---------- Paths ---------- #
@@ -104,7 +126,46 @@ def test_user_dir_follows_appshell_home(tmp_path):
     folder = paths.user_dir("My App", create=False)
     assert folder == tmp_path / "home" / "My App" and not folder.exists()
     assert paths.user_dir("My App").is_dir()
-    assert paths.data_path("fonts", "NotoSans-Regular.ttf").is_file()
+    assert paths.user_dir(" .My:App/ ").name == "My_App_"
+    assert paths.user_dir("...").name == "Application"
+
+
+def test_source_paths_follow_the_main_script(tmp_path, monkeypatch):
+    script = tmp_path / "src" / "main.py"
+    script.parent.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(script), raising=False)
+    assert not paths.is_frozen()
+    assert paths.app_home() == paths.app_root() == script.parent
+    assert paths.resource_path("missing.png") == script.parent / "missing.png"
+    monkeypatch.delattr(sys.modules["__main__"], "__file__")
+    assert paths.app_home() == paths.app_root() == tmp_path
+
+
+def test_frozen_resources_and_package_fonts(tmp_path, monkeypatch):
+    home, bundle = tmp_path / "install", tmp_path / "bundle"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(home / "Notes.exe"))
+    monkeypatch.delattr(sys, "_MEIPASS", raising=False)
+    assert paths.is_frozen() and paths.app_root() == paths.app_home() == home
+    monkeypatch.setattr(sys, "_MEIPASS", str(bundle), raising=False)
+    assert paths.app_root() == bundle and paths.app_home() == home
+
+    icon = ("assets", "notes.png")
+    external, bundled = home.joinpath(*icon), bundle.joinpath(*icon)
+    assert paths.resource_path(*icon) == bundled and not bundled.exists()
+    for file in (bundled, external):
+        file.parent.mkdir(parents=True)
+        file.touch()
+    assert paths.resource_path(*icon) == external
+    external.unlink()
+    assert paths.resource_path(*icon) == bundled
+
+    font = ("fonts", "NotoSans-Regular.ttf")
+    (home / "data" / "fonts").mkdir(parents=True)
+    (home / "data").joinpath(*font).touch()
+    assert paths.data_path(*font) == Path(appshell.__file__).parent.joinpath("data", *font)
+    assert paths.data_path(*font).is_file()
 
 
 # ---------- Clock ---------- #

@@ -38,8 +38,9 @@ def test_the_export_lists():
     ]
     assert core.__all__ == [
         "Application", "ApplicationSpec", "Layer", "LayerStack", "Clock", "Window",
-        "event", "input", "spec",
+        "event", "input", "paths", "spec",
     ]
+    assert appshell.storage.__all__ == ["Settings"]
     assert event.__all__ == [
         "Event", "EventCategory", "EventDispatcher", "on",
         "KeyEvent", "KeyPressEvent", "KeyReleaseEvent", "TextInputEvent",
@@ -55,7 +56,7 @@ def test_the_export_lists():
         "appearance", "chrome", "dialogs", "dragdrop", "icons", "notifications",
         "panels", "shortcuts", "themes", "widgets",
     ]
-    for module in (appshell, core, event, ui):
+    for module in (appshell, core, event, appshell.storage, ui):
         assert all(hasattr(module, name) for name in module.__all__)
 
 
@@ -81,10 +82,15 @@ def test_the_old_spellings_are_gone():
     for name in ("primary_button", "font", "colors", "em", "accent", "Theme", "UIBackend", "LogPanel",
                  "MenuBar", "Dialogs", "Toast", "parse_chord"):
         assert not hasattr(ui, name), name
-    for old in ("appshell.core.events", "appshell.core.application", "appshell.core.paths", "appshell.settings",
+    for old in ("appshell.core.events", "appshell.core.application", "appshell.settings",
+                "appshell.storage.paths", "appshell.storage.settings", "appshell.storage._jsonfile",
                 "appshell.core.filedialog", "appshell.ui.backend", "appshell.ui.ui", "appshell.ui.panel",
                 "appshell.platform.filedialog_win32"):
-        assert importlib.util.find_spec(old) is None, old
+        with pytest.raises(ImportError):
+            importlib.import_module(old)
+    with pytest.raises(ImportError):
+        from appshell.storage import paths
+    assert not hasattr(appshell.storage, "user_dir")
 
 
 def test_shared_classes_are_the_same_objects():
@@ -118,14 +124,58 @@ def test_the_ui_package_is_advertised_but_lazy():
 
 
 # ---------- Fresh imports ---------- #
-def test_importing_appshell_loads_no_ui_or_renderer():
+def test_storage_is_advertised_and_loaded_on_first_access():
+    run_python(f"""
+        import sys
+        import appshell
+        assert "storage" in dir(appshell) and "appshell.storage" not in sys.modules
+        settings = appshell.storage.Settings
+        assert settings is sys.modules["appshell.storage"].Settings
+        assert not any(name in sys.modules for name in {HEAVY!r})
+    """)
+
+
+def test_star_import_loads_storage_but_no_ui_or_renderer():
     loaded = run_python(f"""
         import sys
         import appshell
         from appshell import *
+        assert storage is sys.modules["appshell.storage"]
         print([name for name in {HEAVY!r} if name in sys.modules])
     """)
     assert loaded == "[]"
+
+
+def test_paths_and_placement_without_storage_or_ui():
+    run_python(f"""
+        import sys
+        from pathlib import Path
+        cwd = Path.cwd()
+        import appshell.core.paths as paths
+        from appshell import Application, ApplicationSpec
+        from appshell.platform import HeadlessWindow
+
+        assert Path.cwd() == cwd
+        assert not paths.user_dir("Notes", create=False).exists()
+
+        class Window(HeadlessWindow):
+            restored = None
+
+            def get_placement(self):
+                return {{"width": 900}}
+
+            def set_placement(self, placement):
+                self.restored = placement
+
+        spec = ApplicationSpec(name="Notes", window_class=Window)
+        spec.ui.enabled = False
+        for expected in (None, {{"width": 900}}):
+            app = Application(spec)
+            app.run(max_frames=1)
+            assert app.window.restored == expected
+        assert "appshell.storage" not in sys.modules
+        assert not any(name in sys.modules for name in {HEAVY!r})
+    """)
 
 
 def test_an_application_without_ui_loads_no_ui_or_renderer():
@@ -269,9 +319,31 @@ def test_events_stand_alone():
         assert "appshell.core._codes" in _targets(f"appshell.core.event.{family}") or family == "_window"
 
 
+def test_core_never_imports_storage():
+    for module in MODULES:
+        if module.startswith("appshell.core"):
+            assert not _touches(module, "appshell.storage"), module
+
+
+def test_paths_and_atomic_writes_use_only_the_standard_library():
+    for module in ("appshell.core.paths", "appshell.core._atomic_file"):
+        for target, _ in MODULES[module]:
+            assert target.split(".")[0] in sys.stdlib_module_names, (module, target)
+    assert {module for module in MODULES if _touches(module, "appshell.core._atomic_file")} == {
+        "appshell.core._application", "appshell.storage",
+    }
+
+
+def test_storage_depends_only_on_paths_and_atomic_writes():
+    assert _touches("appshell.storage", "appshell") == {
+        "appshell.core.paths", "appshell.core.paths.user_dir",
+        "appshell.core._atomic_file", "appshell.core._atomic_file.write_text_atomic",
+    }
+
+
 def test_independent_parts_import_no_framework():
     for module in MODULES:
-        if module.startswith(("appshell.storage", "appshell.log")):
+        if module.startswith("appshell.log"):
             assert not _touches(module, "appshell.core", "appshell.platform", "appshell.ui",
                                 "appshell.Application", "appshell.ApplicationSpec", "appshell.Layer"), module
     for module in ("appshell.core.spec", "appshell.core._codes", "appshell.core._clock"):

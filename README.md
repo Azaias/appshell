@@ -36,6 +36,10 @@ app.run()
 pip install appshell
 ```
 
+**Upgrading from 0.3.0?** Import `paths` from `appshell.core` and `Settings` from
+`appshell.storage`. See the [release notes](https://github.com/Azaias/appshell/blob/main/docs/release-notes.md)
+for the import changes. Existing settings, window placement and layouts still work.
+
 **Upgrading from 0.2.x?** Version 0.3.0 moves many imports, including events, input codes
 and UI widgets. See the [0.3.0 migration guide](https://github.com/Azaias/appshell/blob/v0.3.0/docs/migrating-to-0.3.0.md)
 for the old and new names. Saved settings and window layouts still work.
@@ -68,14 +72,15 @@ The root has what the smallest application needs: `Application`, `ApplicationSpe
 | `appshell.core` | the application model: `Application`, `ApplicationSpec`, `Layer`, `LayerStack`, `Clock`, `Window` (the contract a window implements) |
 | `appshell.core.event` | every event class, `EventDispatcher` and `on`; your own events subclass `Event` |
 | `appshell.core.input` | polling (`Input`, `InputState`) and the codes `Key`, `Mod`, `MouseButton`, `CursorMode` |
+| `appshell.core.paths` | application and bundle locations, resources and per-user files (`app_home`, `resource_path`, `user_dir`) |
 | `appshell.core.spec` | `ApplicationSpec`, `WindowSpec`, `GraphicsSpec`, `UISpec`, `FontSpec` |
 | `appshell.platform` | `HeadlessWindow`; `appshell.platform.glfw.GlfwWindow`; `imgui_backend.UIBackend` for backend authors |
-| `appshell.storage` | `Settings` and `paths` (`paths.user_dir`, `paths.resource_path`, ...) |
+| `appshell.storage` | `Settings`, a dataclass base for user preferences saved as JSON |
 | `appshell.log`, `appshell.filedialog` | logging helpers; the operating system's file dialogs, blocking |
 | `appshell.ui` | the UI kit: `UI`, `Panel`, `imgui`, and the modules `widgets`, `appearance`, `themes`, `icons`, `chrome`, `panels`, `dialogs`, `notifications`, `shortcuts`, `dragdrop` |
 
-`appshell.ui` is imported on first use (`from appshell import ui` or `appshell.ui`), so an
-application without the UI never loads ImGui.
+`appshell.storage` and `appshell.ui` load on first use. An application can remember its
+window placement with the UI disabled without loading either module.
 
 ```python
 from appshell import Application, ApplicationSpec, Layer
@@ -363,14 +368,23 @@ else there, that path is untested so far.
 ## Settings and files
 
 ```python
-from appshell.storage import Settings, paths
+from dataclasses import dataclass, field
+
+from appshell import ApplicationSpec
+from appshell.core import paths
+from appshell.storage import Settings
 
 @dataclass
 class MySettings(Settings):
     theme: str = "dark"
     recent: list[str] = field(default_factory=list)
 
-settings = MySettings.load("My App")      # <user dir>/My App/settings.json; defaults if missing or broken
+spec = ApplicationSpec(name="My App")
+spec.window.icon = paths.resource_path("assets", "icon.png")
+settings = MySettings.load(spec.name)    # defaults if settings.json is missing or unreadable
+spec.ui.theme = settings.theme
+
+# When the user changes the theme:
 settings.theme = "light"
 settings.save()
 ```
@@ -378,8 +392,14 @@ settings.save()
 `paths.user_dir(name)` is `%APPDATA%/name` on Windows, `~/Library/Application Support/name`
 on macOS, `$XDG_CONFIG_HOME/name` elsewhere. The window's size, position and maximized state
 (`window.json`) and the panel layout (`layout.ini`) live there too. Set the `APPSHELL_HOME`
-environment variable to redirect all of it, e.g. in tests. `paths.resource_path(...)`
-finds your data files from a source checkout and from a frozen executable alike.
+environment variable to change the base directory, e.g. in tests. Use
+`paths.user_dir(name, create=False)` to look up the directory without creating it.
+
+`spec.user_dir` sets the complete directory for window placement and layout.
+Settings can load before the application exists, so `MySettings.load(name)` always
+uses the default per-user location. To share an explicit override, pass
+`MySettings.load(path=Path(spec.user_dir) / "settings.json")` when `spec.user_dir` is set
+(`Path` comes from `pathlib`).
 
 `appshell.log` has two loggers, `"appshell"` (the package) and `"app"` (yours:
 `appshell.log.info(...)`); `appshell.log.init("INFO", file=...)` prints them, coloured by level.
@@ -434,16 +454,22 @@ python -m pytest -m window    # also opens real windows for a moment (examples, 
 
 ## Freezing
 
-With PyInstaller, the package's fonts and the GLFW library have to go into the bundle:
+With PyInstaller on Windows, include the package fonts, the GLFW library and any
+application resources. For example, to ship the icon from the settings example:
 
 ```bash
-pyinstaller app.py --collect-data appshell --collect-binaries glfw_extended
+pyinstaller app.py --collect-data appshell --collect-binaries glfw_extended --add-data "assets/icon.png:assets"
 ```
 
-The fonts are found through `appshell.storage.paths`, inside the bundle as from source,
-and the custom title bar works in the frozen executable as it does from source. (If you copied
-the `appshell/` folder into your project instead of installing it, use
-`--add-data "path/to/appshell/data;appshell/data"` in place of `--collect-data appshell`.)
+From source, `paths.resource_path("assets", "icon.png")` looks beside the main script.
+In a frozen app it first checks `assets/icon.png` beside the executable (`paths.app_home()`).
+Remove that file to use the bundled copy under `paths.app_root()` again. If neither file
+exists, the function still returns the bundle path.
+
+The UI uses `appshell.core.paths.data_path` for the package's own fonts. External
+application files cannot override them. If you copied the `appshell/` folder into your
+project, use `--add-data "path/to/appshell/data:appshell/data"` in place of
+`--collect-data appshell`.
 
 ## Layout
 
@@ -452,9 +478,11 @@ appshell/
   core/          the application model: application, clock, layer, layer stack, window contract
     event/       event base and dispatch, keyboard, mouse and window events (one public namespace)
     input.py     polling, and the Key, Mod, MouseButton and CursorMode codes
+    paths.py     application, bundle, package data and per-user locations
+    _atomic_file.py  atomic text replacement for window placement and settings
     spec.py      ApplicationSpec, WindowSpec, GraphicsSpec, UISpec, FontSpec
   platform/      headless.py, imgui_backend.py (shared UIBackend), glfw/ (window + ImGui backend)
-  storage/       paths, settings (Settings base class), atomic JSON writes
+  storage.py     Settings base class and JSON persistence
   filedialog/    the blocking calls, the shared native implementation, Windows and portable adapters
   log.py         loggers and LogBuffer
   ui/            _session (app.ui), dialogs, notifications, shortcuts, themes, appearance (fonts and

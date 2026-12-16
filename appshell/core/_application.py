@@ -14,6 +14,7 @@ configures, assembles and launches.
 """
 import heapq
 import itertools
+import json
 import logging
 import queue
 import threading
@@ -21,8 +22,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, ClassVar, TypeVar
 
-from ..storage import paths
-from ..storage._jsonfile import read_json, write_json
+from . import paths
+from ._atomic_file import write_text_atomic
 from ._clock import Clock
 from ._layer import Layer
 from ._layer_stack import LayerStack, make_layer
@@ -129,12 +130,16 @@ class Application:
     def user_dir(self) -> Path:
         """ Folder for this application's per-user files (created on first use). """
         if self._user_dir is None:
-            if self.spec.user_dir is not None:
-                self._user_dir = Path(self.spec.user_dir)
-                self._user_dir.mkdir(parents=True, exist_ok=True)
-            else:
-                self._user_dir = paths.user_dir(self.spec.name)
+            self._user_dir = self._resolve_user_dir(create=True)
         return self._user_dir
+
+    def _resolve_user_dir(self, *, create: bool) -> Path:
+        if self.spec.user_dir is None:
+            return paths.user_dir(self.spec.name, create=create)
+        folder = Path(self.spec.user_dir)
+        if create:
+            folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     # ---------- The main loop ---------- #
     def run(self, max_frames: int | None = None) -> None:
@@ -423,16 +428,13 @@ class Application:
     def _restore_window(self) -> None:
         if not self.spec.remember_window:
             return
-        # (Looked up without creating the folder: only saving something makes it.)
-        folder = Path(self.spec.user_dir) if self.spec.user_dir is not None \
-            else paths.user_dir(self.spec.name, create=False)
-        path = folder / "window.json"
-        if not path.exists():
-            return
+        path = self._resolve_user_dir(create=False) / "window.json"
         try:
-            placement = read_json(path)
+            placement = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(placement, dict):
                 self._window.set_placement(placement)
+        except FileNotFoundError:
+            return
         except (OSError, ValueError, TypeError) as error:
             _log.warning("Ignoring unreadable window placement (%s)", error)
 
@@ -441,4 +443,4 @@ class Application:
             return
         placement = self._window.get_placement()
         if placement:
-            write_json(self.user_dir / "window.json", placement)
+            write_text_atomic(self.user_dir / "window.json", json.dumps(placement, indent=2) + "\n")
