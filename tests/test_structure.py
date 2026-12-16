@@ -326,10 +326,10 @@ def test_core_never_imports_storage():
 
 
 def test_paths_and_atomic_writes_use_only_the_standard_library():
-    for module in ("appshell.core.paths", "appshell.core._atomic_file"):
+    for module in ("appshell.core.paths", "appshell._atomic_file"):
         for target, _ in MODULES[module]:
             assert target.split(".")[0] in sys.stdlib_module_names, (module, target)
-    assert {module for module in MODULES if _touches(module, "appshell.core._atomic_file")} == {
+    assert {module for module in MODULES if _touches(module, "appshell._atomic_file")} == {
         "appshell.core._application", "appshell.storage",
     }
 
@@ -337,7 +337,7 @@ def test_paths_and_atomic_writes_use_only_the_standard_library():
 def test_storage_depends_only_on_paths_and_atomic_writes():
     assert _touches("appshell.storage", "appshell") == {
         "appshell.core.paths", "appshell.core.paths.user_dir",
-        "appshell.core._atomic_file", "appshell.core._atomic_file.write_text_atomic",
+        "appshell._atomic_file", "appshell._atomic_file.write_text_atomic",
     }
 
 

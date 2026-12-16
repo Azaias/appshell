@@ -17,7 +17,7 @@ import logging
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from .core._atomic_file import write_text_atomic as _write_text_atomic
+from ._atomic_file import write_text_atomic as _write_text_atomic
 from .core.paths import user_dir as _user_dir
 
 __all__ = ["Settings"]

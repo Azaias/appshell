@@ -37,7 +37,7 @@ pip install appshell
 ```
 
 **Upgrading from 0.3.0?** Import `paths` from `appshell.core` and `Settings` from
-`appshell.storage`. See the [release notes](https://github.com/Azaias/appshell/blob/main/docs/release-notes.md)
+`appshell.storage`. See the [0.4.0 release notes](https://github.com/Azaias/appshell/blob/v0.4.0/docs/release-notes.md)
 for the import changes. Existing settings, window placement and layouts still work.
 
 **Upgrading from 0.2.x?** Version 0.3.0 moves many imports, including events, input codes
@@ -475,11 +475,11 @@ project, use `--add-data "path/to/appshell/data:appshell/data"` in place of
 
 ```
 appshell/
+  _atomic_file.py  atomic text replacement for window placement and settings
   core/          the application model: application, clock, layer, layer stack, window contract
     event/       event base and dispatch, keyboard, mouse and window events (one public namespace)
     input.py     polling, and the Key, Mod, MouseButton and CursorMode codes
     paths.py     application, bundle, package data and per-user locations
-    _atomic_file.py  atomic text replacement for window placement and settings
     spec.py      ApplicationSpec, WindowSpec, GraphicsSpec, UISpec, FontSpec
   platform/      headless.py, imgui_backend.py (shared UIBackend), glfw/ (window + ImGui backend)
   storage.py     Settings base class and JSON persistence

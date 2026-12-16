@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import appshell
+from appshell._atomic_file import write_text_atomic
 from appshell.core import Clock, paths
-from appshell.core._atomic_file import write_text_atomic
 from appshell.core.event import Event, EventCategory, KeyPressEvent, MouseButtonPressEvent, WindowCloseEvent, on
 from appshell.core.input import Key, Mod, MouseButton
 from appshell.platform import HeadlessWindow

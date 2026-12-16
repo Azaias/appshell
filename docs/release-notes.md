@@ -1,14 +1,14 @@
 # Release notes
 
-## Unreleased
+## 0.4.0
 
 Application paths have moved to `appshell.core.paths`. You can locate resources before
 creating an application. An application with the UI disabled can now save and restore
 window placement without loading `appshell.storage`.
 
-### Import changes since 0.3.0
+### Breaking import changes
 
-| 0.3.0 | After the change |
+| 0.3.0 | 0.4.0 |
 | --- | --- |
 | `from appshell.storage import paths` | `from appshell.core import paths` |
 | `from appshell.storage.paths import resource_path` | `from appshell.core.paths import resource_path` |

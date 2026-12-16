@@ -22,8 +22,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, ClassVar, TypeVar
 
+from .._atomic_file import write_text_atomic
 from . import paths
-from ._atomic_file import write_text_atomic
 from ._clock import Clock
 from ._layer import Layer
 from ._layer_stack import LayerStack, make_layer
